@@ -15,8 +15,15 @@ export class Enemy extends Sprite {
     this.speed = speed;
   }
 
+  draw(context: CanvasRenderingContext2D): void {
+    context.save();
+    context.translate(this.x + this.width / 2, this.y + this.height / 2);
+    context.scale(-1, 1);
+    context.drawImage(this.image, -this.width / 2, -this.height / 2, this.width, this.height);
+    context.restore();
+  }
+
   update(): void {
-    // Déplacement de droite vers la gauche
     this.x -= this.speed;
   }
 
