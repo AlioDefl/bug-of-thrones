@@ -6,6 +6,9 @@ export class Player extends Sprite {
   acceleration: number;
   friction: number;
   maxSpeed: number;
+  lives: number;
+  invincible: boolean;
+  invincibleTimer: number;
 
   constructor(
     x: number,
@@ -21,9 +24,38 @@ export class Player extends Sprite {
     this.acceleration = 0.4;
     this.friction = 0.9;
     this.maxSpeed = 5;
+    this.lives = 3;
+    this.invincible = false;
+    this.invincibleTimer = 0;
+  }
+
+  hit(): void {
+    if (this.invincible) return;
+    this.lives--;
+    this.invincible = true;
+    this.invincibleTimer = 120; // ~2 secondes d'invincibilité
+  }
+
+  isAlive(): boolean {
+    return this.lives > 0;
+  }
+
+  draw(context: CanvasRenderingContext2D): void {
+    // Clignotement quand invincible
+    if (this.invincible && Math.floor(this.invincibleTimer / 6) % 2 === 0) {
+      return;
+    }
+    super.draw(context);
   }
 
   update(keys: Record<string, boolean>, canvas: HTMLCanvasElement): void {
+    if (this.invincible) {
+      this.invincibleTimer--;
+      if (this.invincibleTimer <= 0) {
+        this.invincible = false;
+      }
+    }
+
     if (keys['ArrowLeft'] || keys['q']) {
       this.speedX -= this.acceleration;
     }
