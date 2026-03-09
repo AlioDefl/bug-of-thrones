@@ -2,13 +2,16 @@ import { Player } from './Sprite/player';
 import { Fireball } from './Sprite/fireball';
 import { Enemy } from './Sprite/enemy';
 
-import playerImgSrc from './img/heros.png';
-import enemyImgSrc from './img/dragon.png';
+import playerImgSrc from './img/dragon.png';
 import fireballImgSrc from './img/fireball.png';
+import enemyImgSrc from './img/heros.png';
 
 export function startGame() {
 	const canvas = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
 	const context = canvas.getContext('2d')!;
+
+	canvas.width = window.innerWidth;
+	canvas.height = window.innerHeight;
 
 	const keys: Record<string, boolean> = {};
 
