@@ -27,8 +27,16 @@ export function startGame() {
 	let fireballs: Fireball[] = [];
 	let enemies: Enemy[] = [];
 	let gameOver = false;
+	let isPaused = false;
 
 	function handleKeyDown(event: KeyboardEvent) {
+
+		if (event.key === 'Escape') {
+			isPaused = !isPaused;
+			togglePauseMenu();
+			return;
+		}
+
 		keys[event.key] = true;
 
 		if ((event.code === 'Space' || event.key === ' ') && !gameOver) {
@@ -40,6 +48,17 @@ export function startGame() {
 				fireballImage
 			);
 			fireballs.push(fireball);
+		}
+	}
+
+	function togglePauseMenu() {
+		const pauseMenu = document.getElementById('pause-menu');
+		if (!pauseMenu) return;
+
+		if (isPaused) {
+			pauseMenu.classList.remove('hidden');
+		} else {
+			pauseMenu.classList.add('hidden');
 		}
 	}
 
@@ -95,7 +114,7 @@ export function startGame() {
 	}
 
 	function update() {
-		if (gameOver) return;
+		if (gameOver || isPaused) return;
 
 		player.update(keys, canvas);
 
@@ -162,6 +181,16 @@ export function startGame() {
 		const targetHeight = 64;
 		const ratio = playerImage.naturalWidth / playerImage.naturalHeight;
 		const targetWidth = Math.round(targetHeight * ratio);
+		const resumeButton = document.getElementById('resume-button');
+		resumeButton?.addEventListener('click', () => {
+			isPaused = false;
+			togglePauseMenu();
+		});
+
+		const quitButton = document.getElementById('quit-button');
+		quitButton?.addEventListener('click', () => {
+			window.location.reload();
+		});
 
 		player = new Player(
 			canvas.width / 2 - targetWidth / 2,
