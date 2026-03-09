@@ -1,0 +1,29 @@
+body {
+    margin: 0;
+    background: #111;
+    color: white;
+    font-family: sans-serif;
+}
+
+.hidden {
+    display: none;
+}
+
+main {
+    min-height: 100vh;
+}
+
+#home-view,
+#game-view,
+#replay-view,
+#leaderboard-view,
+#credits-view {
+    padding: 24px;
+}
+
+canvas {
+    display: block;
+    margin: 0 auto;
+    border: 2px solid white;
+    background: black;
+}

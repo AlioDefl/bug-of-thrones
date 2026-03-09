@@ -1,4 +1,4 @@
-import { Sprite } from './sprite';
+import { Sprite } from './sprite.ts';
 
 export class Fireball extends Sprite {
   speedX: number;

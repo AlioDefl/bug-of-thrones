@@ -1,4 +1,4 @@
-import { Sprite } from './sprite';
+import { Sprite } from './sprite.ts';
 
 export class Enemy extends Sprite {
   speed: number;
