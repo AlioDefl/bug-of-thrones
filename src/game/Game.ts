@@ -1,10 +1,15 @@
 import { Player } from './Sprite/player';
 import { Fireball } from './Sprite/fireball';
 import { Enemy } from './Sprite/enemy';
+import { ParallaxLayer } from '../Sprite/parallaxLayer';
 
 import playerImgSrc from './img/dragon.png';
 import fireballImgSrc from './img/fireball.png';
 import enemyImgSrc from './img/heros.png';
+import montagneImgSrc from '../img/montagne.png';
+import chateauImgSrc from '../img/chateau.png';
+import sapinsImgSrc from '../img/sapins.png';
+import solImgSrc from '../img/sol.png';
 
 export function startGame() {
 	const canvas = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
@@ -18,16 +23,30 @@ export function startGame() {
 	const playerImage = new Image();
 	const enemyImage = new Image();
 	const fireballImage = new Image();
+	const montagneImage = new Image();
+	const chateauImage = new Image();
+	const sapinsImage = new Image();
+	const solImage = new Image();
 
 	playerImage.src = playerImgSrc;
 	enemyImage.src = enemyImgSrc;
 	fireballImage.src = fireballImgSrc;
+	montagneImage.src = montagneImgSrc;
+	chateauImage.src = chateauImgSrc;
+	sapinsImage.src = sapinsImgSrc;
+	solImage.src = solImgSrc;
 
 	let player: Player;
 	let fireballs: Fireball[] = [];
 	let enemies: Enemy[] = [];
+	const layers: ParallaxLayer[] = [];
 	let gameOver = false;
 	let isPaused = false;
+
+	// Taille des sprites proportionnelle au canvas
+	const playerHeight = Math.round(canvas.height * 0.22);
+	const spriteHeight = Math.round(canvas.height * 0.08);
+	const fireballSize = Math.round(spriteHeight * 0.5);
 
 	function handleKeyDown(event: KeyboardEvent) {
 
@@ -42,9 +61,9 @@ export function startGame() {
 		if ((event.code === 'Space' || event.key === ' ') && !gameOver) {
 			const fireball = new Fireball(
 				player.x + player.width,
-				player.y + player.height / 2 - 16,
-				32,
-				32,
+				player.y + player.height / 2 - fireballSize / 2,
+				fireballSize,
+				fireballSize,
 				fireballImage
 			);
 			fireballs.push(fireball);
@@ -67,7 +86,7 @@ export function startGame() {
 	}
 
 	function spawnEnemy() {
-		const targetHeight = 64;
+		const targetHeight = spriteHeight;
 		const ratio = enemyImage.naturalWidth / enemyImage.naturalHeight;
 		const targetWidth = Math.round(targetHeight * ratio);
 
@@ -116,6 +135,10 @@ export function startGame() {
 	function update() {
 		if (gameOver || isPaused) return;
 
+		for (const layer of layers) {
+			layer.update();
+		}
+
 		player.update(keys, canvas);
 
 		for (const fireball of fireballs) {
@@ -162,6 +185,10 @@ export function startGame() {
 	function render() {
 		context.clearRect(0, 0, canvas.width, canvas.height);
 
+		for (const layer of layers) {
+			layer.draw(context, canvas.width);
+		}
+
 		player.draw(context);
 
 		for (const fireball of fireballs) {
@@ -178,7 +205,7 @@ export function startGame() {
 	}
 
 	function init() {
-		const targetHeight = 64;
+		const targetHeight = playerHeight;
 		const ratio = playerImage.naturalWidth / playerImage.naturalHeight;
 		const targetWidth = Math.round(targetHeight * ratio);
 		const resumeButton = document.getElementById('resume-button');
@@ -191,6 +218,12 @@ export function startGame() {
 		quitButton?.addEventListener('click', () => {
 			window.location.reload();
 		});
+
+		// Layers parallax superposées, couvrent tout le canvas
+		layers.push(new ParallaxLayer({ image: montagneImage, speed: 0.3, y: 0, height: canvas.height }));
+		layers.push(new ParallaxLayer({ image: chateauImage, speed: 0.8, y: 0, height: canvas.height }));
+		layers.push(new ParallaxLayer({ image: sapinsImage, speed: 1.5, y: 0, height: canvas.height }));
+		layers.push(new ParallaxLayer({ image: solImage, speed: 2, y: 0, height: canvas.height }));
 
 		player = new Player(
 			canvas.width / 2 - targetWidth / 2,
