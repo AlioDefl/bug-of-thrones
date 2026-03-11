@@ -21,9 +21,9 @@ export class Player extends Sprite {
 
     this.speedX = 0;
     this.speedY = 0;
-    this.acceleration = 0.4;
-    this.friction = 0.9;
-    this.maxSpeed = 5;
+    this.acceleration = 0.8;
+    this.friction = 0.92;
+    this.maxSpeed = 10;
     this.lives = 3;
     this.invincible = false;
     this.invincibleTimer = 0;

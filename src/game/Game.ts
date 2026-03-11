@@ -42,6 +42,8 @@ export function startGame() {
 	const layers: ParallaxLayer[] = [];
 	let gameOver = false;
 	let isPaused = false;
+	let fireCooldown = 0;
+	const fireRate = 30; // ~500ms à 60fps
 
 	// Taille des sprites proportionnelle au canvas
 	const playerHeight = Math.round(canvas.height * 0.22);
@@ -57,17 +59,6 @@ export function startGame() {
 		}
 
 		keys[event.key] = true;
-
-		if ((event.code === 'Space' || event.key === ' ') && !gameOver) {
-			const fireball = new Fireball(
-				player.x + player.width,
-				player.y + player.height / 2 - fireballSize / 2,
-				fireballSize,
-				fireballSize,
-				fireballImage
-			);
-			fireballs.push(fireball);
-		}
 	}
 
 	function togglePauseMenu() {
@@ -134,6 +125,19 @@ export function startGame() {
 
 	function update() {
 		if (gameOver || isPaused) return;
+
+		fireCooldown--;
+		if (fireCooldown <= 0) {
+			const fireball = new Fireball(
+				player.x + player.width * 0.60,
+				player.y + player.height * 0.45 - fireballSize / 2,
+				fireballSize,
+				fireballSize,
+				fireballImage
+			);
+			fireballs.push(fireball);
+			fireCooldown = fireRate;
+		}
 
 		for (const layer of layers) {
 			layer.update();
