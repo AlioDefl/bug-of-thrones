@@ -2,6 +2,7 @@ import { Player } from './Sprite/player';
 import { Fireball } from './Sprite/fireball';
 import { Enemy } from './Sprite/enemy';
 import { ParallaxLayer } from '../Sprite/parallaxLayer';
+import { ServerMovementRuntime } from '../server/main';
 
 import playerImgSrc from './img/dragon.png';
 import fireballImgSrc from './img/fireball.png';
@@ -19,6 +20,7 @@ export function startGame() {
 	canvas.height = window.innerHeight;
 
 	const keys: Record<string, boolean> = {};
+	const serverMovementRuntime = new ServerMovementRuntime();
 
 	const playerImage = new Image();
 	const enemyImage = new Image();
@@ -75,7 +77,7 @@ export function startGame() {
 	function handleKeyUp(event: KeyboardEvent) {
 		keys[event.key] = false;
 	}
-
+	//deplacer coté server
 	function spawnEnemy() {
 		const targetHeight = spriteHeight;
 		const ratio = enemyImage.naturalWidth / enemyImage.naturalHeight;
@@ -99,7 +101,7 @@ export function startGame() {
 			}
 		}, delay);
 	}
-
+	//A déplacer coté server
 	function checkCollisions() {
 		for (let i = fireballs.length - 1; i >= 0; i--) {
 			for (let j = enemies.length - 1; j >= 0; j--) {
@@ -122,9 +124,16 @@ export function startGame() {
 			}
 		}
 	}
-
+	// deplacer coté server
 	function update() {
 		if (gameOver || isPaused) return;
+
+		if (player.invincible) {
+			player.invincibleTimer--;
+			if (player.invincibleTimer <= 0) {
+				player.invincible = false;
+			}
+		}
 
 		fireCooldown--;
 		if (fireCooldown <= 0) {
@@ -143,7 +152,27 @@ export function startGame() {
 			layer.update();
 		}
 
-		player.update(keys, canvas);
+		const nextPlayerState = serverMovementRuntime.updatePlayer(
+			{
+				x: player.x,
+				y: player.y,
+				width: player.width,
+				height: player.height,
+				speedX: player.speedX,
+				speedY: player.speedY,
+			},
+			{
+				left: Boolean(keys['ArrowLeft'] || keys['q']),
+				right: Boolean(keys['ArrowRight'] || keys['d']),
+				up: Boolean(keys['ArrowUp'] || keys['z']),
+				down: Boolean(keys['ArrowDown'] || keys['s']),
+			}
+		);
+
+		player.x = nextPlayerState.x;
+		player.y = nextPlayerState.y;
+		player.speedX = nextPlayerState.speedX;
+		player.speedY = nextPlayerState.speedY;
 
 		for (const fireball of fireballs) {
 			fireball.update();
@@ -167,7 +196,7 @@ export function startGame() {
 			}
 		}
 	}
-
+	
 	function drawUI() {
 		context.fillStyle = '#fff';
 		context.font = '20px monospace';
@@ -223,7 +252,7 @@ export function startGame() {
 			window.location.reload();
 		});
 
-		// Layers parallax superposées, couvrent tout le canvas
+		// Background qui bouge, couvrent tout le canvas
 		layers.push(new ParallaxLayer({ image: montagneImage, speed: 0.3, y: 0, height: canvas.height }));
 		layers.push(new ParallaxLayer({ image: chateauImage, speed: 0.8, y: 0, height: canvas.height }));
 		layers.push(new ParallaxLayer({ image: sapinsImage, speed: 1.5, y: 0, height: canvas.height }));
@@ -236,6 +265,7 @@ export function startGame() {
 			targetHeight,
 			playerImage
 		);
+		serverMovementRuntime.setScreenSize(canvas.width, canvas.height);
 
 		window.addEventListener('keydown', handleKeyDown);
 		window.addEventListener('keyup', handleKeyUp);
@@ -247,4 +277,3 @@ export function startGame() {
 
 	playerImage.addEventListener('load', init);
 }
-
