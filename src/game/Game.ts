@@ -4,13 +4,13 @@ import { Enemy } from './Sprite/enemy';
 import { ParallaxLayer } from '../Sprite/parallaxLayer';
 import { ServerMovementRuntime } from '../server/main';
 
-import playerImgSrc from './img/dragon.png';
-import fireballImgSrc from './img/fireball.png';
-import enemyImgSrc from './img/heros.png';
-import montagneImgSrc from '../img/montagne.png';
-import chateauImgSrc from '../img/chateau.png';
-import sapinsImgSrc from '../img/sapins.png';
-import solImgSrc from '../img/sol.png';
+import playerImgSrc from './img/sprite/dragon.png';
+import fireballImgSrc from './img/sprite/fireball.png';
+import enemyImgSrc from './img/sprite/heros.png';
+import montagneImgSrc from './img/background/montagne.png';
+import chateauImgSrc from './img/background/chateau.png';
+import sapinsImgSrc from './img/background/sapins.png';
+import solImgSrc from './img/background/sol.png';
 
 export function startGame() {
 	const canvas = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
