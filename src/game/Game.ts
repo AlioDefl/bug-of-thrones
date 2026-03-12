@@ -45,7 +45,12 @@ export function startGame() {
 	let gameOver = false;
 	let isPaused = false;
 	let fireCooldown = 0;
-	const fireRate = 30; // ~500ms à 60fps
+	const fireRate = 30;
+
+	// mode de contrôle
+	let useMouse = false;
+	let mouseX = 0;
+	let mouseY = 0;
 
 	// Taille des sprites proportionnelle au canvas
 	const playerHeight = Math.round(canvas.height * 0.22);
@@ -61,6 +66,7 @@ export function startGame() {
 		}
 
 		keys[event.key] = true;
+		useMouse = false; // bascule en mode clavier dès qu'une touche est pressée
 	}
 
 	function togglePauseMenu() {
@@ -76,6 +82,12 @@ export function startGame() {
 
 	function handleKeyUp(event: KeyboardEvent) {
 		keys[event.key] = false;
+	}
+
+	function handleMouseMove(event: MouseEvent) {
+		mouseX = event.clientX;
+		mouseY = event.clientY;
+		useMouse = true; // bascule en mode souris dès que la souris bouge
 	}
 	//deplacer coté server
 	function spawnEnemy() {
@@ -166,6 +178,9 @@ export function startGame() {
 				right: Boolean(keys['ArrowRight'] || keys['d']),
 				up: Boolean(keys['ArrowUp'] || keys['z']),
 				down: Boolean(keys['ArrowDown'] || keys['s']),
+				useMouse,
+				mouseX,
+				mouseY,
 			}
 		);
 
@@ -269,6 +284,7 @@ export function startGame() {
 
 		window.addEventListener('keydown', handleKeyDown);
 		window.addEventListener('keyup', handleKeyUp);
+		canvas.addEventListener('mousemove', handleMouseMove);
 
 		setInterval(update, 1000 / 60);
 		requestAnimationFrame(render);
