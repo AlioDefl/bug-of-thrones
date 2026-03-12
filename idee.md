@@ -26,3 +26,7 @@
  - Dragon zombie 30hp, envoie des bdf ciblé sur nous si on les met midlife possibilité de les recupérer
  - Geant BOSS 40hp, envoie des coups
  - Le Roi des marcheurs blanc BOSS FINAL, 50hp, fais spawn d'autres marcheurs et archers,        
+
+https://www.deviantart.com/luczynski/art/Pixel-art-Game-of-Thrones-Character-set-part-I-528286975
+https://www.reddit.com/r/PixelArt/comments/bqxvb8/characters_from_game_of_thrones_in_pixels_oc/?tl=fr
+https://www.behance.net/gallery/25245681/Pixel-Game-of-Thrones-The-Players#
