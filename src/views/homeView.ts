@@ -1,7 +1,15 @@
 import { showView } from '../utils/viewManager.ts';
 import { mountGameView } from './gameView.ts';
+import { hasSession } from '../utils/session.ts';
+import { mountLoginView } from './loginView.ts';
 
 export function mountHomeView() {
+	if (!hasSession()) {
+		showView('login-view');
+		mountLoginView();
+		return;
+	}
+
 	const homeView = document.getElementById('home-view');
 	if (!homeView) return;
 
@@ -23,8 +31,13 @@ export function mountHomeView() {
 
 	const playButton = document.getElementById('play-button');
 	playButton?.addEventListener('click', () => {
+		if (!hasSession()) {
+			showView('login-view');
+			mountLoginView();
+			return;
+		}
+
 		showView('game-view');
 		mountGameView();
 	});
 }
-
