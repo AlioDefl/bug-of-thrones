@@ -4,13 +4,13 @@ import { Enemy } from './Sprite/enemy';
 import { ParallaxLayer } from '../Sprite/parallaxLayer';
 import { ServerMovementRuntime } from '../server/main';
 
-import playerImgSrc from './img/dragon.png';
-import fireballImgSrc from './img/fireball.png';
-import enemyImgSrc from './img/heros.png';
-import montagneImgSrc from '../img/montagne.png';
-import chateauImgSrc from '../img/chateau.png';
-import sapinsImgSrc from '../img/sapins.png';
-import solImgSrc from '../img/sol.png';
+import playerImgSrc from './img/sprite/dragon.png';
+import fireballImgSrc from './img/sprite/fireball.png';
+import enemyImgSrc from './img/sprite/heros.png';
+import montagneImgSrc from './img/background/montagne.png';
+import chateauImgSrc from './img/background/chateau.png';
+import sapinsImgSrc from './img/background/sapins.png';
+import solImgSrc from './img/background/sol.png';
 
 export function startGame() {
 	const canvas = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
@@ -45,7 +45,12 @@ export function startGame() {
 	let gameOver = false;
 	let isPaused = false;
 	let fireCooldown = 0;
-	const fireRate = 30; // ~500ms à 60fps
+	const fireRate = 30;
+
+	// mode de contrôle
+	let useMouse = false;
+	let mouseX = 0;
+	let mouseY = 0;
 
 	// Taille des sprites proportionnelle au canvas
 	const playerHeight = Math.round(canvas.height * 0.22);
@@ -61,6 +66,7 @@ export function startGame() {
 		}
 
 		keys[event.key] = true;
+		useMouse = false; // bascule en mode clavier dès qu'une touche est pressée
 	}
 
 	function togglePauseMenu() {
@@ -76,6 +82,12 @@ export function startGame() {
 
 	function handleKeyUp(event: KeyboardEvent) {
 		keys[event.key] = false;
+	}
+
+	function handleMouseMove(event: MouseEvent) {
+		mouseX = event.clientX;
+		mouseY = event.clientY;
+		useMouse = true; // bascule en mode souris dès que la souris bouge
 	}
 	//deplacer coté server
 	function spawnEnemy() {
@@ -166,6 +178,9 @@ export function startGame() {
 				right: Boolean(keys['ArrowRight'] || keys['d']),
 				up: Boolean(keys['ArrowUp'] || keys['z']),
 				down: Boolean(keys['ArrowDown'] || keys['s']),
+				useMouse,
+				mouseX,
+				mouseY,
 			}
 		);
 
@@ -269,6 +284,7 @@ export function startGame() {
 
 		window.addEventListener('keydown', handleKeyDown);
 		window.addEventListener('keyup', handleKeyUp);
+		canvas.addEventListener('mousemove', handleMouseMove);
 
 		setInterval(update, 1000 / 60);
 		requestAnimationFrame(render);

@@ -5,6 +5,10 @@ export interface MovementInput {
   right: boolean;
   up: boolean;
   down: boolean;
+  // mode souris 
+  mouseX?: number;
+  mouseY?: number;
+  useMouse?: boolean;
 }
 
 export interface PlayerMovementState {
@@ -29,10 +33,27 @@ export class MovementManager {
     let speedX = player.speedX;
     let speedY = player.speedY;
 
-    if (input.left) speedX -= this.acceleration;
-    if (input.right) speedX += this.acceleration;
-    if (input.up) speedY -= this.acceleration;
-    if (input.down) speedY += this.acceleration;
+    if (input.useMouse && input.mouseX !== undefined && input.mouseY !== undefined) {
+      // mode souris
+      const playerCenterX = player.x + player.width / 2;
+      const playerCenterY = player.y + player.height / 2;
+      const dx = input.mouseX - playerCenterX;
+      const dy = input.mouseY - playerCenterY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      if (dist > 10) {
+        // Vitesse proportionnelle à la distance 
+        const factor = Math.min(dist / 100, 1) * this.acceleration * 3;
+        speedX += (dx / dist) * factor;
+        speedY += (dy / dist) * factor;
+      }
+    } else {
+      // Mode clavier
+      if (input.left) speedX -= this.acceleration;
+      if (input.right) speedX += this.acceleration;
+      if (input.up) speedY -= this.acceleration;
+      if (input.down) speedY += this.acceleration;
+    }
 
     speedX *= this.friction;
     speedY *= this.friction;
