@@ -4,6 +4,7 @@ import { Enemy } from './Sprite/enemy';
 import { ParallaxLayer } from '../Sprite/parallaxLayer';
 import { ServerMovementRuntime } from '../server/main';
 import type { FireballState } from '../server/FireballManager';
+import { io } from 'socket.io-client';
 
 import playerImgSrc from './img/sprite/dragon.png';
 import fireballImgSrc from './img/sprite/fireball.png';
@@ -22,6 +23,15 @@ export function startGame() {
 
 	const keys: Record<string, boolean> = {};
 	const serverMovementRuntime = new ServerMovementRuntime();
+	const socket = io('http://localhost:3001');
+
+	socket.on('connect', () => {
+		console.log('[socket] connected:', socket.id);
+	});
+
+	socket.on('disconnect', () => {
+		console.log('[socket] disconnected');
+	});
 
 	const playerImage = new Image();
 	const enemyImage = new Image();
@@ -315,6 +325,7 @@ export function startGame() {
 		setInterval(update, 1000 / 60);
 		requestAnimationFrame(render);
 		scheduleNextSpawn();
+		//socket.emit
 	}
 
 	playerImage.addEventListener('load', init);
