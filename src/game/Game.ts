@@ -151,14 +151,21 @@ export function startGame() {
 	}
 	//A déplacer coté server
 	function checkCollisions() {
+		const removedFireballIds: number[] = [];
+
 		for (let i = fireballs.length - 1; i >= 0; i--) {
 			for (let j = enemies.length - 1; j >= 0; j--) {
 				if (fireballs[i].collidesWith(enemies[j])) {
+					removedFireballIds.push(fireballs[i].id);
 					fireballs.splice(i, 1);
 					enemies.splice(j, 1);
 					break;
 				}
 			}
+		}
+
+		if (removedFireballIds.length > 0) {
+			serverMovementRuntime.removeProjectilesByIds(removedFireballIds);
 		}
 
 		for (let i = enemies.length - 1; i >= 0; i--) {
@@ -299,6 +306,7 @@ export function startGame() {
 			playerImage
 		);
 		serverMovementRuntime.setScreenSize(canvas.width, canvas.height);
+		serverMovementRuntime.setProjectileConfig(fireRate, fireballSize);
 
 		window.addEventListener('keydown', handleKeyDown);
 		window.addEventListener('keyup', handleKeyUp);
