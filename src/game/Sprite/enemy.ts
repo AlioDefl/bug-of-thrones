@@ -2,6 +2,8 @@ import { Sprite } from './sprite.ts';
 
 export class Enemy extends Sprite {
   speed: number;
+  shootCooldown: number;
+  shootRate: number;
 
   constructor(
     x: number,
@@ -13,6 +15,17 @@ export class Enemy extends Sprite {
   ) {
     super(x, y, width, height, image);
     this.speed = speed;
+    this.shootRate = 120 + Math.floor(Math.random() * 120); // entre 2s et 4s à 60fps
+    this.shootCooldown = this.shootRate;
+  }
+
+  readyToShoot(): boolean {
+    this.shootCooldown--;
+    if (this.shootCooldown <= 0) {
+      this.shootCooldown = this.shootRate;
+      return true;
+    }
+    return false;
   }
 
   draw(context: CanvasRenderingContext2D): void {

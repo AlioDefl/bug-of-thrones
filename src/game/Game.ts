@@ -1,6 +1,7 @@
 import { Player } from './Sprite/player';
 import { Fireball } from './Sprite/fireball';
 import { Enemy } from './Sprite/enemy';
+import { Lance } from './Sprite/lance';
 import { ParallaxLayer } from '../Sprite/parallaxLayer';
 import { ServerMovementRuntime } from '../server/main';
 import type { FireballState } from '../server/FireballManager';
@@ -8,6 +9,7 @@ import type { FireballState } from '../server/FireballManager';
 import playerImgSrc from './img/sprite/dragon.png';
 import fireballImgSrc from './img/sprite/fireball.png';
 import enemyImgSrc from './img/sprite/heros.png';
+import lanceImgSrc from './img/lance.png';
 import montagneImgSrc from './img/background/montagne.png';
 import chateauImgSrc from './img/background/chateau.png';
 import sapinsImgSrc from './img/background/sapins.png';
@@ -26,6 +28,7 @@ export function startGame() {
 	const playerImage = new Image();
 	const enemyImage = new Image();
 	const fireballImage = new Image();
+	const lanceImage = new Image();
 	const montagneImage = new Image();
 	const chateauImage = new Image();
 	const sapinsImage = new Image();
@@ -34,6 +37,7 @@ export function startGame() {
 	playerImage.src = playerImgSrc;
 	enemyImage.src = enemyImgSrc;
 	fireballImage.src = fireballImgSrc;
+	lanceImage.src = lanceImgSrc;
 	montagneImage.src = montagneImgSrc;
 	chateauImage.src = chateauImgSrc;
 	sapinsImage.src = sapinsImgSrc;
@@ -41,11 +45,14 @@ export function startGame() {
 
 	let player: Player;
 	let fireballs: Fireball[] = [];
+	let lances: Lance[] = [];
 	let enemies: Enemy[] = [];
 	const layers: ParallaxLayer[] = [];
 	let gameOver = false;
 	let isPaused = false;
 	const fireRate = 30;
+	let lanceCooldown = 0;
+	const lanceRate = 90; // ~1.5s à 60fps
 
 	// mode de contrôle
 	let useMouse = false;
@@ -178,6 +185,17 @@ export function startGame() {
 				}
 			}
 		}
+
+		for (let i = lances.length - 1; i >= 0; i--) {
+			if (player.collidesWith(lances[i])) {
+				player.hit();
+				lances.splice(i, 1);
+
+				if (!player.isAlive()) {
+					gameOver = true;
+				}
+			}
+		}
 	}
 	// deplacer coté server
 	function update() {
@@ -228,8 +246,38 @@ export function startGame() {
 			enemy.update();
 		}
 
+		lanceCooldown--;
+		if (lanceCooldown <= 0 && enemies.length > 0) {
+			const shooter = enemies[Math.floor(Math.random() * enemies.length)];
+			const lanceHeight = Math.round(spriteHeight * 0.4);
+			const lanceWidth = Math.round(lanceHeight * 3);
+			lances.push(new Lance(
+				shooter.x,
+				shooter.y + shooter.height * 0.5 - lanceHeight / 2,
+				lanceWidth,
+				lanceHeight,
+				lanceImage
+			));
+			lanceCooldown = lanceRate;
+		}
+
+		for (const lance of lances) {
+			lance.update();
+		}
+
 		checkCollisions();
 
+		for (let i = fireballs.length - 1; i >= 0; i--) {
+			if (fireballs[i].isOutOfScreen(canvas)) {
+				fireballs.splice(i, 1);
+			}
+		}
+
+		for (let i = lances.length - 1; i >= 0; i--) {
+			if (lances[i].isOutOfScreen()) {
+				lances.splice(i, 1);
+			}
+		}
 		for (let i = enemies.length - 1; i >= 0; i--) {
 			if (enemies[i].isOutOfScreen()) {
 				enemies.splice(i, 1);
@@ -266,6 +314,10 @@ export function startGame() {
 
 		for (const fireball of fireballs) {
 			fireball.draw(context);
+		}
+
+		for (const lance of lances) {
+			lance.draw(context);
 		}
 
 		for (const enemy of enemies) {
