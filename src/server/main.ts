@@ -4,13 +4,13 @@ import {
   type PlayerMovementState,
 } from './MovementManager';
 import { ScreenManager } from './ScreenManager';
-import { Enemy } from '../game/Sprite/enemy';
 import { FireballManager, type FireballState } from './FireballManager';
+import { EnemyManager, type EnemyState } from './EnemyManager';
 export class ServerMovementRuntime {
-  enemies: Enemy[] = [];
   private readonly movementManager = new MovementManager();
   private readonly screenManager = new ScreenManager();
   private readonly fireballManager = new FireballManager();
+  private readonly enemyManager = new EnemyManager();
 
   setScreenSize(width: number, height: number): void {
     this.screenManager.setSize(width, height);
@@ -18,6 +18,10 @@ export class ServerMovementRuntime {
 
   setProjectileConfig(fireRate: number, fireballSize: number): void {
     this.fireballManager.setConfig(fireRate, fireballSize);
+  }
+
+  setEnemyConfig(enemyWidth: number, enemyHeight: number): void {
+    this.enemyManager.setConfig(enemyWidth, enemyHeight);
   }
 
   updatePlayer(player: PlayerMovementState, input: MovementInput): PlayerMovementState {
@@ -34,5 +38,13 @@ export class ServerMovementRuntime {
 
   removeProjectilesByIds(ids: number[]): void {
     this.fireballManager.removeProjectilesByIds(ids);
+  }
+
+  updateEnemies(): ReadonlyArray<EnemyState> {
+    return this.enemyManager.updateEnemies(this.screenManager.getBounds());
+  }
+
+  removeEnemiesByIds(ids: number[]): void {
+    this.enemyManager.removeEnemiesByIds(ids);
   }
 }

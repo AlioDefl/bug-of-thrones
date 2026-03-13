@@ -1,9 +1,11 @@
 import { Sprite } from './sprite.ts';
 
 export class Enemy extends Sprite {
+  id: number;
   speed: number;
 
   constructor(
+    id: number,
     x: number,
     y: number,
     width: number,
@@ -12,6 +14,7 @@ export class Enemy extends Sprite {
     speed: number
   ) {
     super(x, y, width, height, image);
+    this.id = id;
     this.speed = speed;
   }
 

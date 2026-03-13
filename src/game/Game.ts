@@ -4,6 +4,7 @@ import { Enemy } from './Sprite/enemy';
 import { ParallaxLayer } from '../Sprite/parallaxLayer';
 import { ServerMovementRuntime } from '../server/main';
 import type { FireballState } from '../server/FireballManager';
+import type { EnemyState } from '../server/EnemyManager';
 import { io } from 'socket.io-client';
 
 import playerImgSrc from './img/sprite/dragon.png';
@@ -99,31 +100,6 @@ export function startGame() {
 		mouseY = event.clientY;
 		useMouse = true; // bascule en mode souris dès que la souris bouge
 	}
-	//deplacer coté server
-	function spawnEnemy() {
-		const targetHeight = spriteHeight;
-		const ratio = enemyImage.naturalWidth / enemyImage.naturalHeight;
-		const targetWidth = Math.round(targetHeight * ratio);
-
-		const x = canvas.width;
-		const y = Math.random() * (canvas.height - targetHeight);
-		const speed = 2 + Math.random() * 2;
-
-		const enemy = new Enemy(x, y, targetWidth, targetHeight, enemyImage, speed);
-		enemies.push(enemy);
-	}
-
-	function scheduleNextSpawn() {
-		const delay = 2000 + Math.random() * 1000;
-
-		setTimeout(() => {
-			if (!gameOver) {
-				spawnEnemy();
-				scheduleNextSpawn();
-			}
-		}, delay);
-	}
-
 	function syncFireballs(serverFireballs: ReadonlyArray<FireballState>) {
 		const knownFireballs = new Map<number, Fireball>();
 
@@ -159,14 +135,52 @@ export function startGame() {
 
 		fireballs = nextFireballs;
 	}
+
+	function syncEnemies(serverEnemies: ReadonlyArray<EnemyState>) {
+		const knownEnemies = new Map<number, Enemy>();
+
+		for (const enemy of enemies) {
+			knownEnemies.set(enemy.id, enemy);
+		}
+
+		const nextEnemies: Enemy[] = [];
+		for (const serverEnemy of serverEnemies) {
+			const existingEnemy = knownEnemies.get(serverEnemy.id);
+			if (existingEnemy) {
+				existingEnemy.x = serverEnemy.x;
+				existingEnemy.y = serverEnemy.y;
+				existingEnemy.width = serverEnemy.width;
+				existingEnemy.height = serverEnemy.height;
+				existingEnemy.speed = serverEnemy.speed;
+				nextEnemies.push(existingEnemy);
+				continue;
+			}
+
+			nextEnemies.push(
+				new Enemy(
+					serverEnemy.id,
+					serverEnemy.x,
+					serverEnemy.y,
+					serverEnemy.width,
+					serverEnemy.height,
+					enemyImage,
+					serverEnemy.speed
+				)
+			);
+		}
+
+		enemies = nextEnemies;
+	}
 	//A déplacer coté server
 	function checkCollisions() {
 		const removedFireballIds: number[] = [];
+		const removedEnemyIds: number[] = [];
 
 		for (let i = fireballs.length - 1; i >= 0; i--) {
 			for (let j = enemies.length - 1; j >= 0; j--) {
 				if (fireballs[i].collidesWith(enemies[j])) {
 					removedFireballIds.push(fireballs[i].id);
+					removedEnemyIds.push(enemies[j].id);
 					fireballs.splice(i, 1);
 					enemies.splice(j, 1);
 					break;
@@ -180,6 +194,7 @@ export function startGame() {
 
 		for (let i = enemies.length - 1; i >= 0; i--) {
 			if (player.collidesWith(enemies[i])) {
+				removedEnemyIds.push(enemies[i].id);
 				player.hit();
 				enemies.splice(i, 1);
 
@@ -187,6 +202,10 @@ export function startGame() {
 					gameOver = true;
 				}
 			}
+		}
+
+		if (removedEnemyIds.length > 0) {
+			serverMovementRuntime.removeEnemiesByIds(removedEnemyIds);
 		}
 	}
 	// deplacer coté server
@@ -211,6 +230,8 @@ export function startGame() {
 
 		const serverFireballs = serverMovementRuntime.updateProjectiles(playerState);
 		syncFireballs(serverFireballs);
+		const serverEnemies = serverMovementRuntime.updateEnemies();
+		syncEnemies(serverEnemies);
 
 		for (const layer of layers) {
 			layer.update();
@@ -234,17 +255,7 @@ export function startGame() {
 		player.speedX = nextPlayerState.speedX;
 		player.speedY = nextPlayerState.speedY;
 
-		for (const enemy of enemies) {
-			enemy.update();
-		}
-
 		checkCollisions();
-
-		for (let i = enemies.length - 1; i >= 0; i--) {
-			if (enemies[i].isOutOfScreen()) {
-				enemies.splice(i, 1);
-			}
-		}
 	}
 	
 	function drawUI() {
@@ -317,6 +328,13 @@ export function startGame() {
 		);
 		serverMovementRuntime.setScreenSize(canvas.width, canvas.height);
 		serverMovementRuntime.setProjectileConfig(fireRate, fireballSize);
+		const enemyRatio =
+			enemyImage.naturalHeight > 0
+				? enemyImage.naturalWidth / enemyImage.naturalHeight
+				: 1;
+		const safeEnemyRatio = Number.isFinite(enemyRatio) && enemyRatio > 0 ? enemyRatio : 1;
+		const enemyWidth = Math.round(spriteHeight * safeEnemyRatio);
+		serverMovementRuntime.setEnemyConfig(enemyWidth, spriteHeight);
 
 		window.addEventListener('keydown', handleKeyDown);
 		window.addEventListener('keyup', handleKeyUp);
@@ -324,8 +342,6 @@ export function startGame() {
 
 		setInterval(update, 1000 / 60);
 		requestAnimationFrame(render);
-		scheduleNextSpawn();
-		//socket.emit
 	}
 
 	playerImage.addEventListener('load', init);
