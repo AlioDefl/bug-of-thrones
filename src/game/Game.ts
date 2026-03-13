@@ -3,6 +3,7 @@ import { Fireball } from './Sprite/fireball';
 import { Enemy } from './Sprite/enemy';
 import { ParallaxLayer } from '../Sprite/parallaxLayer';
 import { ServerMovementRuntime } from '../server/main';
+import type { FireballState } from '../server/FireballManager';
 
 import playerImgSrc from './img/sprite/dragon.png';
 import fireballImgSrc from './img/sprite/fireball.png';
@@ -44,7 +45,6 @@ export function startGame() {
 	const layers: ParallaxLayer[] = [];
 	let gameOver = false;
 	let isPaused = false;
-	let fireCooldown = 0;
 	const fireRate = 30;
 
 	// mode de contrôle
@@ -113,6 +113,42 @@ export function startGame() {
 			}
 		}, delay);
 	}
+
+	function syncFireballs(serverFireballs: ReadonlyArray<FireballState>) {
+		const knownFireballs = new Map<number, Fireball>();
+
+		for (const fireball of fireballs) {
+			knownFireballs.set(fireball.id, fireball);
+		}
+
+		const nextFireballs: Fireball[] = [];
+		for (const serverFireball of serverFireballs) {
+			const existingFireball = knownFireballs.get(serverFireball.id);
+			if (existingFireball) {
+				existingFireball.x = serverFireball.x;
+				existingFireball.y = serverFireball.y;
+				existingFireball.width = serverFireball.width;
+				existingFireball.height = serverFireball.height;
+				existingFireball.speedX = serverFireball.speedX;
+				nextFireballs.push(existingFireball);
+				continue;
+			}
+
+			nextFireballs.push(
+				new Fireball(
+					serverFireball.id,
+					serverFireball.x,
+					serverFireball.y,
+					serverFireball.width,
+					serverFireball.height,
+					fireballImage,
+					serverFireball.speedX
+				)
+			);
+		}
+
+		fireballs = nextFireballs;
+	}
 	//A déplacer coté server
 	function checkCollisions() {
 		for (let i = fireballs.length - 1; i >= 0; i--) {
@@ -147,32 +183,24 @@ export function startGame() {
 			}
 		}
 
-		fireCooldown--;
-		if (fireCooldown <= 0) {
-			const fireball = new Fireball(
-				player.x + player.width * 0.60,
-				player.y + player.height * 0.45 - fireballSize / 2,
-				fireballSize,
-				fireballSize,
-				fireballImage
-			);
-			fireballs.push(fireball);
-			fireCooldown = fireRate;
-		}
+		const playerState = {
+			x: player.x,
+			y: player.y,
+			width: player.width,
+			height: player.height,
+			speedX: player.speedX,
+			speedY: player.speedY,
+		};
+
+		const serverFireballs = serverMovementRuntime.updateProjectiles(playerState);
+		syncFireballs(serverFireballs);
 
 		for (const layer of layers) {
 			layer.update();
 		}
 
 		const nextPlayerState = serverMovementRuntime.updatePlayer(
-			{
-				x: player.x,
-				y: player.y,
-				width: player.width,
-				height: player.height,
-				speedX: player.speedX,
-				speedY: player.speedY,
-			},
+			playerState,
 			{
 				left: Boolean(keys['ArrowLeft'] || keys['q']),
 				right: Boolean(keys['ArrowRight'] || keys['d']),
@@ -189,21 +217,11 @@ export function startGame() {
 		player.speedX = nextPlayerState.speedX;
 		player.speedY = nextPlayerState.speedY;
 
-		for (const fireball of fireballs) {
-			fireball.update();
-		}
-
 		for (const enemy of enemies) {
 			enemy.update();
 		}
 
 		checkCollisions();
-
-		for (let i = fireballs.length - 1; i >= 0; i--) {
-			if (fireballs[i].isOutOfScreen(canvas)) {
-				fireballs.splice(i, 1);
-			}
-		}
 
 		for (let i = enemies.length - 1; i >= 0; i--) {
 			if (enemies[i].isOutOfScreen()) {
