@@ -1,7 +1,7 @@
 {
   "name": "jsae",
   "version": "1.0.0",
-  "main": "server/index.ts",
+  "main": "server/index.js",
   "private": true,
   "type": "module",
   "description": "TP de JSAE à l'IUT de Lille - reproduction interdite",
@@ -12,7 +12,11 @@
     "start": "vite --port=8000",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "server": "node ."
+    "server": "node server/index.js"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
     "prettier": "^3.8.1",

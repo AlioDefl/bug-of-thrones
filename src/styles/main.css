@@ -20,6 +20,7 @@ main {
     display: none;
 }
 
+#login-view,
 #home-view,
 #replay-view,
 #leaderboard-view,
@@ -98,6 +99,7 @@ main {
     display: none !important;
 }
 
+#login-view,
 #home-view {
     position: relative;
     width: 100%;
