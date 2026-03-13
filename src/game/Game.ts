@@ -11,7 +11,7 @@ import { io } from 'socket.io-client';
 import playerImgSrc from './img/sprite/dragon.png';
 import fireballImgSrc from './img/sprite/fireball.png';
 import enemyImgSrc from './img/sprite/heros.png';
-import lanceImgSrc from './img/sprite/fireball.png';
+import lanceImgSrc from './img/lance.png';
 import montagneImgSrc from './img/background/montagne.png';
 import chateauImgSrc from './img/background/chateau.png';
 import sapinsImgSrc from './img/background/sapins.png';
