@@ -299,6 +299,9 @@ export function startGame() {
 	}
 
 	function init() {
+		socket.emit('connexion', {
+			token: localStorage.getItem('session_token'),
+		});
 		const targetHeight = playerHeight;
 		const ratio = playerImage.naturalWidth / playerImage.naturalHeight;
 		const targetWidth = Math.round(targetHeight * ratio);
