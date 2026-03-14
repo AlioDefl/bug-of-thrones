@@ -63,6 +63,10 @@ export class EnemyManager {
     this.enemies = this.enemies.filter((enemy) => !idsToRemove.has(enemy.id));
   }
 
+  getEnemies(): ReadonlyArray<EnemyState> {
+    return this.enemies;
+  }
+
   private spawnEnemy(bounds: ScreenBounds): void {
     this.enemies.push({
       id: this.nextEnemyId++,

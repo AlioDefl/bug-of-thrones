@@ -6,11 +6,14 @@ import {
 import { ScreenManager } from './ScreenManager';
 import { FireballManager, type FireballState } from './FireballManager';
 import { EnemyManager, type EnemyState } from './EnemyManager';
+import { CollisionManager, type LanceState, type CollisionResult } from './CollisionManager';
+
 export class ServerMovementRuntime {
   private readonly movementManager = new MovementManager();
   private readonly screenManager = new ScreenManager();
   private readonly fireballManager = new FireballManager();
   private readonly enemyManager = new EnemyManager();
+  private readonly collisionManager = new CollisionManager();
 
   setScreenSize(width: number, height: number): void {
     this.screenManager.setSize(width, height);
@@ -45,5 +48,19 @@ export class ServerMovementRuntime {
 
   removeEnemiesByIds(ids: number[]): void {
     this.enemyManager.removeEnemiesByIds(ids);
+  }
+
+  checkCollisions(
+    player: PlayerMovementState,
+    playerInvincible: boolean,
+    lances: ReadonlyArray<LanceState>
+  ): CollisionResult {
+    return this.collisionManager.checkCollisions(
+      player,
+      playerInvincible,
+      this.fireballManager.getFireballs(),
+      this.enemyManager.getEnemies(),
+      lances
+    );
   }
 }

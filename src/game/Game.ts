@@ -180,50 +180,41 @@ export function startGame() {
 	}
 
 	function checkCollisions() {
-		const removedFireballIds: number[] = [];
-		const removedEnemyIds: number[] = [];
+		// Collisions calculées côté serveur avec hitbox réduites
+		const lanceStates = lances.map((l) => ({ x: l.x, y: l.y, width: l.width, height: l.height }));
 
-		for (let i = fireballs.length - 1; i >= 0; i--) {
-			for (let j = enemies.length - 1; j >= 0; j--) {
-				if (fireballs[i].collidesWith(enemies[j])) {
-					removedFireballIds.push(fireballs[i].id);
-					removedEnemyIds.push(enemies[j].id);
-					fireballs.splice(i, 1);
-					enemies.splice(j, 1);
-					break;
-				}
+		const result = serverMovementRuntime.checkCollisions(
+			{ x: player.x, y: player.y, width: player.width, height: player.height, speedX: player.speedX, speedY: player.speedY },
+			player.invincible,
+			lanceStates
+		);
+
+		// Supprimer les fireballs touchées
+		if (result.removedFireballIds.length > 0) {
+			const idsToRemove = new Set(result.removedFireballIds);
+			fireballs = fireballs.filter((f) => !idsToRemove.has(f.id));
+			serverMovementRuntime.removeProjectilesByIds(result.removedFireballIds);
+		}
+
+		// Supprimer les ennemis touchés
+		if (result.removedEnemyIds.length > 0) {
+			const idsToRemove = new Set(result.removedEnemyIds);
+			enemies = enemies.filter((e) => !idsToRemove.has(e.id));
+			serverMovementRuntime.removeEnemiesByIds(result.removedEnemyIds);
+		}
+
+		// Supprimer les lances touchées
+		if (result.removedLanceIndices.length > 0) {
+			const indicesToRemove = new Set(result.removedLanceIndices);
+			lances = lances.filter((_, i) => !indicesToRemove.has(i));
+		}
+
+		// Le joueur a été touché
+		if (result.playerHit) {
+			player.hit();
+			if (!player.isAlive()) {
+				gameOver = true;
 			}
-		}
-
-		if (removedFireballIds.length > 0) {
-			serverMovementRuntime.removeProjectilesByIds(removedFireballIds);
-		}
-
-		for (let i = enemies.length - 1; i >= 0; i--) {
-			if (player.collidesWith(enemies[i])) {
-				removedEnemyIds.push(enemies[i].id);
-				player.hit();
-				enemies.splice(i, 1);
-
-				if (!player.isAlive()) {
-					gameOver = true;
-				}
-			}
-		}
-
-		for (let i = lances.length - 1; i >= 0; i--) {
-			if (player.collidesWith(lances[i])) {
-				player.hit();
-				lances.splice(i, 1);
-
-				if (!player.isAlive()) {
-					gameOver = true;
-				}
-			}
-		}
-
-		if (removedEnemyIds.length > 0) {
-			serverMovementRuntime.removeEnemiesByIds(removedEnemyIds);
 		}
 	}
 

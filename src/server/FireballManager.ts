@@ -48,6 +48,10 @@ export class FireballManager {
     this.fireballs = this.fireballs.filter((fireball) => !idsToRemove.has(fireball.id));
   }
 
+  getFireballs(): ReadonlyArray<FireballState> {
+    return this.fireballs;
+  }
+
   private spawnFromPlayer(player: PlayerMovementState): void {
     this.fireballs.push({
       id: this.nextFireballId++,
