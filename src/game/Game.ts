@@ -28,14 +28,6 @@ export function startGame() {
 	const serverMovementRuntime = new ServerMovementRuntime();
 	const socket = io('http://localhost:3001');
 
-	socket.on('connect', () => {
-		console.log('[socket] connected:', socket.id);
-	});
-
-	socket.on('disconnect', () => {
-		console.log('[socket] disconnected');
-	});
-
 	const playerImage = new Image();
 	const enemyImage = new Image();
 	const fireballImage = new Image();
@@ -61,6 +53,8 @@ export function startGame() {
 	const layers: ParallaxLayer[] = [];
 	let gameOver = false;
 	let isPaused = false;
+	let updateIntervalId: number | null = null;
+	let renderFrameId: number | null = null;
 	const fireRate = 30;
 	let lanceCooldown = 0;
 	const lanceRate = 90;
@@ -214,6 +208,15 @@ export function startGame() {
 			player.hit();
 			if (!player.isAlive()) {
 				gameOver = true;
+				// Arrêter l'update mais garder le render pour afficher "GAME OVER"
+				if (updateIntervalId !== null) {
+					clearInterval(updateIntervalId);
+					updateIntervalId = null;
+				}
+				window.removeEventListener('keydown', handleKeyDown);
+				window.removeEventListener('keyup', handleKeyUp);
+				canvas.removeEventListener('mousemove', handleMouseMove);
+				socket.disconnect();
 			}
 		}
 	}
@@ -312,6 +315,21 @@ export function startGame() {
 		}
 	}
 
+	function cleanup() {
+		if (updateIntervalId !== null) {
+			clearInterval(updateIntervalId);
+			updateIntervalId = null;
+		}
+		if (renderFrameId !== null) {
+			cancelAnimationFrame(renderFrameId);
+			renderFrameId = null;
+		}
+		window.removeEventListener('keydown', handleKeyDown);
+		window.removeEventListener('keyup', handleKeyUp);
+		canvas.removeEventListener('mousemove', handleMouseMove);
+		socket.disconnect();
+	}
+
 	function render() {
 		context.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -335,7 +353,7 @@ export function startGame() {
 
 		drawUI();
 
-		requestAnimationFrame(render);
+		renderFrameId = requestAnimationFrame(render);
 	}
 
 	function init() {
@@ -353,6 +371,7 @@ export function startGame() {
 
 		const quitButton = document.getElementById('quit-button');
 		quitButton?.addEventListener('click', () => {
+			cleanup();
 			window.location.reload();
 		});
 
@@ -383,8 +402,8 @@ export function startGame() {
 		window.addEventListener('keyup', handleKeyUp);
 		canvas.addEventListener('mousemove', handleMouseMove);
 
-		setInterval(update, 1000 / 60);
-		requestAnimationFrame(render);
+		updateIntervalId = window.setInterval(update, 1000 / 60);
+		renderFrameId = requestAnimationFrame(render);
 	}
 
 	playerImage.addEventListener('load', init);
