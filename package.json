@@ -12,13 +12,16 @@
     "start": "vite --port=8000",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "server": "tsx server/index.ts"
+    "server": "tsx server/index.ts",
+    "test": "node --import tsx --test",
+    "test:watch": "node --import tsx --test --watch"
   },
   "dependencies": {
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
+    "@types/node": "^25.5.0",
     "prettier": "^3.8.1",
     "tsx": "^4.21.0",
     "typescript": "~5.9.3",
