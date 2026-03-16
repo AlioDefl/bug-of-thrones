@@ -1,9 +1,4 @@
-import { Player } from './Sprite/player';
-import { Fireball } from './Sprite/fireball';
-import { Enemy } from './Sprite/enemy';
-import { Lance } from './Sprite/lance';
 import { ParallaxLayer } from '../Sprite/parallaxLayer';
-import { ServerMovementRuntime } from '../server/main';
 import type { FireballState } from '../server/FireballManager';
 import type { EnemyState } from '../server/EnemyManager';
 import { io } from 'socket.io-client';
@@ -17,6 +12,25 @@ import chateauImgSrc from './img/background/chateau.png';
 import sapinsImgSrc from './img/background/sapins.png';
 import solImgSrc from './img/background/sol.png';
 
+const WORLD_WIDTH = 1920;
+const WORLD_HEIGHT = 1080;
+
+interface ServerPlayerState {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	lives: number;
+	invincible: boolean;
+	fireballs: FireballState[];
+}
+
+interface ServerGameState {
+	players: Record<string, ServerPlayerState>;
+	enemies: EnemyState[];
+	lances: Array<{ x: number; y: number; width: number; height: number }>;
+}
+
 export function startGame() {
 	const canvas = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
 	const context = canvas.getContext('2d')!;
@@ -24,9 +38,22 @@ export function startGame() {
 	canvas.width = window.innerWidth;
 	canvas.height = window.innerHeight;
 
+	const scaleX = canvas.width / WORLD_WIDTH;
+	const scaleY = canvas.height / WORLD_HEIGHT;
+
 	const keys: Record<string, boolean> = {};
-	const serverMovementRuntime = new ServerMovementRuntime();
 	const socket = io('http://localhost:3001');
+
+	let mySocketId: string | null = null;
+	let serverGameState: ServerGameState | null = null;
+	let gameOver = false;
+	let isPaused = false;
+	let updateIntervalId: number | null = null;
+	let renderFrameId: number | null = null;
+
+	let useMouse = false;
+	let mouseX = 0;
+	let mouseY = 0;
 
 	const playerImage = new Image();
 	const enemyImage = new Image();
@@ -46,28 +73,7 @@ export function startGame() {
 	sapinsImage.src = sapinsImgSrc;
 	solImage.src = solImgSrc;
 
-	let player: Player;
-	let fireballs: Fireball[] = [];
-	let lances: Lance[] = [];
-	let enemies: Enemy[] = [];
 	const layers: ParallaxLayer[] = [];
-	let gameOver = false;
-	let isPaused = false;
-	let updateIntervalId: number | null = null;
-	let renderFrameId: number | null = null;
-	const fireRate = 30;
-	let lanceCooldown = 0;
-	const lanceRate = 90;
-
-	// mode de contrôle
-	let useMouse = false;
-	let mouseX = 0;
-	let mouseY = 0;
-
-	// Taille des sprites proportionnelle au canvas
-	const playerHeight = Math.round(canvas.height * 0.22);
-	const spriteHeight = Math.round(canvas.height * 0.08);
-	const fireballSize = Math.round(spriteHeight * 0.5);
 
 	function handleKeyDown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
@@ -75,7 +81,6 @@ export function startGame() {
 			togglePauseMenu();
 			return;
 		}
-
 		keys[event.key] = true;
 		useMouse = false;
 	}
@@ -83,7 +88,6 @@ export function startGame() {
 	function togglePauseMenu() {
 		const pauseMenu = document.getElementById('pause-menu');
 		if (!pauseMenu) return;
-
 		if (isPaused) {
 			pauseMenu.classList.remove('hidden');
 		} else {
@@ -101,114 +105,29 @@ export function startGame() {
 		useMouse = true;
 	}
 
-	function syncFireballs(serverFireballs: ReadonlyArray<FireballState>) {
-		const knownFireballs = new Map<number, Fireball>();
+	function update() {
+		if (gameOver || isPaused) return;
 
-		for (const fireball of fireballs) {
-			knownFireballs.set(fireball.id, fireball);
+		if (mySocketId === null) mySocketId = socket.id ?? null;
+
+		socket.emit('player:input', {
+			left: Boolean(keys['ArrowLeft'] || keys['q']),
+			right: Boolean(keys['ArrowRight'] || keys['d']),
+			up: Boolean(keys['ArrowUp'] || keys['z']),
+			down: Boolean(keys['ArrowDown'] || keys['s']),
+			useMouse,
+			mouseX: mouseX / scaleX,
+			mouseY: mouseY / scaleY,
+		});
+
+		for (const layer of layers) {
+			layer.update();
 		}
 
-		const nextFireballs: Fireball[] = [];
-		for (const serverFireball of serverFireballs) {
-			const existingFireball = knownFireballs.get(serverFireball.id);
-			if (existingFireball) {
-				existingFireball.x = serverFireball.x;
-				existingFireball.y = serverFireball.y;
-				existingFireball.width = serverFireball.width;
-				existingFireball.height = serverFireball.height;
-				existingFireball.speedX = serverFireball.speedX;
-				nextFireballs.push(existingFireball);
-				continue;
-			}
-
-			nextFireballs.push(
-				new Fireball(
-					serverFireball.id,
-					serverFireball.x,
-					serverFireball.y,
-					serverFireball.width,
-					serverFireball.height,
-					fireballImage,
-					serverFireball.speedX
-				)
-			);
-		}
-
-		fireballs = nextFireballs;
-	}
-
-	function syncEnemies(serverEnemies: ReadonlyArray<EnemyState>) {
-		const knownEnemies = new Map<number, Enemy>();
-
-		for (const enemy of enemies) {
-			knownEnemies.set(enemy.id, enemy);
-		}
-
-		const nextEnemies: Enemy[] = [];
-		for (const serverEnemy of serverEnemies) {
-			const existingEnemy = knownEnemies.get(serverEnemy.id);
-			if (existingEnemy) {
-				existingEnemy.x = serverEnemy.x;
-				existingEnemy.y = serverEnemy.y;
-				existingEnemy.width = serverEnemy.width;
-				existingEnemy.height = serverEnemy.height;
-				existingEnemy.speed = serverEnemy.speed;
-				nextEnemies.push(existingEnemy);
-				continue;
-			}
-
-			nextEnemies.push(
-				new Enemy(
-					serverEnemy.id,
-					serverEnemy.x,
-					serverEnemy.y,
-					serverEnemy.width,
-					serverEnemy.height,
-					enemyImage,
-					serverEnemy.speed
-				)
-			);
-		}
-
-		enemies = nextEnemies;
-	}
-
-	function checkCollisions() {
-		// Collisions calculées côté serveur avec hitbox réduites
-		const lanceStates = lances.map((l) => ({ x: l.x, y: l.y, width: l.width, height: l.height }));
-
-		const result = serverMovementRuntime.checkCollisions(
-			{ x: player.x, y: player.y, width: player.width, height: player.height, speedX: player.speedX, speedY: player.speedY },
-			player.invincible,
-			lanceStates
-		);
-
-		// Supprimer les fireballs touchées
-		if (result.removedFireballIds.length > 0) {
-			const idsToRemove = new Set(result.removedFireballIds);
-			fireballs = fireballs.filter((f) => !idsToRemove.has(f.id));
-			serverMovementRuntime.removeProjectilesByIds(result.removedFireballIds);
-		}
-
-		// Supprimer les ennemis touchés
-		if (result.removedEnemyIds.length > 0) {
-			const idsToRemove = new Set(result.removedEnemyIds);
-			enemies = enemies.filter((e) => !idsToRemove.has(e.id));
-			serverMovementRuntime.removeEnemiesByIds(result.removedEnemyIds);
-		}
-
-		// Supprimer les lances touchées
-		if (result.removedLanceIndices.length > 0) {
-			const indicesToRemove = new Set(result.removedLanceIndices);
-			lances = lances.filter((_, i) => !indicesToRemove.has(i));
-		}
-
-		// Le joueur a été touché
-		if (result.playerHit) {
-			player.hit();
-			if (!player.isAlive()) {
+		if (serverGameState && mySocketId) {
+			const myState = serverGameState.players[mySocketId];
+			if (myState !== undefined && myState.lives <= 0) {
 				gameOver = true;
-				// Arrêter l'update mais garder le render pour afficher "GAME OVER"
 				if (updateIntervalId !== null) {
 					clearInterval(updateIntervalId);
 					updateIntervalId = null;
@@ -221,98 +140,92 @@ export function startGame() {
 		}
 	}
 
-	function update() {
-		if (gameOver || isPaused) return;
-
-		if (player.invincible) {
-			player.invincibleTimer--;
-			if (player.invincibleTimer <= 0) {
-				player.invincible = false;
-			}
-		}
-
-		const playerState = {
-			x: player.x,
-			y: player.y,
-			width: player.width,
-			height: player.height,
-			speedX: player.speedX,
-			speedY: player.speedY,
-		};
-
-		const serverFireballs = serverMovementRuntime.updateProjectiles(playerState);
-		syncFireballs(serverFireballs);
-
-		const serverEnemies = serverMovementRuntime.updateEnemies();
-		syncEnemies(serverEnemies);
-
-		for (const layer of layers) {
-			layer.update();
-		}
-
-		const nextPlayerState = serverMovementRuntime.updatePlayer(
-			playerState,
-			{
-				left: Boolean(keys['ArrowLeft'] || keys['q']),
-				right: Boolean(keys['ArrowRight'] || keys['d']),
-				up: Boolean(keys['ArrowUp'] || keys['z']),
-				down: Boolean(keys['ArrowDown'] || keys['s']),
-				useMouse,
-				mouseX,
-				mouseY,
-			}
-		);
-
-		player.x = nextPlayerState.x;
-		player.y = nextPlayerState.y;
-		player.speedX = nextPlayerState.speedX;
-		player.speedY = nextPlayerState.speedY;
-
-		lanceCooldown--;
-		if (lanceCooldown <= 0 && enemies.length > 0) {
-			const shooter = enemies[Math.floor(Math.random() * enemies.length)];
-			const lanceHeight = Math.round(spriteHeight * 0.4);
-			const lanceWidth = Math.round(lanceHeight * 3);
-			lances.push(
-				new Lance(
-					shooter.x,
-					shooter.y + shooter.height * 0.5 - lanceHeight / 2,
-					lanceWidth,
-					lanceHeight,
-					lanceImage
-				)
-			);
-			lanceCooldown = lanceRate;
-		}
-
-		for (const lance of lances) {
-			lance.update();
-		}
-
-		checkCollisions();
-
-		for (let i = lances.length - 1; i >= 0; i--) {
-			if (lances[i].isOutOfScreen()) {
-				lances.splice(i, 1);
-			}
-		}
-	}
-
 	function drawUI() {
 		context.fillStyle = '#fff';
 		context.font = '20px monospace';
 		context.textAlign = 'start';
-		context.fillText('Vies: ' + '❤️'.repeat(player.lives), 10, 30);
+
+		if (serverGameState !== null && mySocketId !== null) {
+			const myState = serverGameState.players[mySocketId];
+			const lives = myState?.lives ?? 0;
+			context.fillText('Vies: ' + '❤️'.repeat(Math.max(0, lives)), 10, 30);
+
+			let yOffset = 60;
+			let playerNum = 2;
+			for (const [id, pState] of Object.entries(serverGameState.players)) {
+				if (id !== mySocketId) {
+					context.fillText(`P${playerNum} Vies: ` + '❤️'.repeat(Math.max(0, pState.lives)), 10, yOffset);
+					yOffset += 30;
+					playerNum++;
+				}
+			}
+		}
 
 		if (gameOver) {
 			context.fillStyle = 'rgba(0, 0, 0, 0.6)';
 			context.fillRect(0, 0, canvas.width, canvas.height);
-
 			context.fillStyle = 'red';
 			context.font = '48px Arial';
 			context.textAlign = 'center';
 			context.fillText('GAME OVER', canvas.width / 2, canvas.height / 2);
 		}
+	}
+
+	function render() {
+		context.clearRect(0, 0, canvas.width, canvas.height);
+
+		for (const layer of layers) {
+			layer.draw(context, canvas.width);
+		}
+
+		if (serverGameState !== null) {
+			for (const [id, pState] of Object.entries(serverGameState.players)) {
+				const sx = Math.round(pState.x * scaleX);
+				const sy = Math.round(pState.y * scaleY);
+				const sw = Math.round(pState.width * scaleX);
+				const sh = Math.round(pState.height * scaleY);
+
+				if (!pState.invincible || Math.floor(Date.now() / 100) % 2 === 0) {
+					context.drawImage(playerImage, sx, sy, sw, sh);
+				}
+
+				if (id !== mySocketId) {
+					context.fillStyle = '#ffff00';
+					context.font = '14px monospace';
+					context.textAlign = 'center';
+					context.fillText('P2', sx + sw / 2, sy - 5);
+					context.textAlign = 'start';
+				}
+
+				for (const fb of pState.fireballs) {
+					context.drawImage(
+						fireballImage,
+						Math.round(fb.x * scaleX), Math.round(fb.y * scaleY),
+						Math.round(fb.width * scaleX), Math.round(fb.height * scaleY),
+					);
+				}
+			}
+
+			for (const enemy of serverGameState.enemies) {
+				context.drawImage(
+					enemyImage,
+					Math.round(enemy.x * scaleX), Math.round(enemy.y * scaleY),
+					Math.round(enemy.width * scaleX), Math.round(enemy.height * scaleY),
+				);
+			}
+
+			for (const lance of serverGameState.lances) {
+				context.drawImage(
+					lanceImage,
+					Math.round(lance.x * scaleX), Math.round(lance.y * scaleY),
+					Math.round(lance.width * scaleX), Math.round(lance.height * scaleY),
+				);
+			}
+		}
+
+		drawUI();
+
+		renderFrameId = requestAnimationFrame(render);
 	}
 
 	function cleanup() {
@@ -330,39 +243,17 @@ export function startGame() {
 		socket.disconnect();
 	}
 
-	function render() {
-		context.clearRect(0, 0, canvas.width, canvas.height);
-
-		for (const layer of layers) {
-			layer.draw(context, canvas.width);
-		}
-
-		player.draw(context);
-
-		for (const fireball of fireballs) {
-			fireball.draw(context);
-		}
-
-		for (const lance of lances) {
-			lance.draw(context);
-		}
-
-		for (const enemy of enemies) {
-			enemy.draw(context);
-		}
-
-		drawUI();
-
-		renderFrameId = requestAnimationFrame(render);
-	}
-
 	function init() {
-		socket.emit('connexion', {
-			token: localStorage.getItem('session_token'),
+		socket.emit('connexion', { token: localStorage.getItem('session_token') });
+
+		socket.on('connect', () => {
+			mySocketId = socket.id ?? null;
 		});
-		const targetHeight = playerHeight;
-		const ratio = playerImage.naturalWidth / playerImage.naturalHeight;
-		const targetWidth = Math.round(targetHeight * ratio);
+
+		socket.on('game:state', (state: ServerGameState) => {
+			serverGameState = state;
+		});
+
 		const resumeButton = document.getElementById('resume-button');
 		resumeButton?.addEventListener('click', () => {
 			isPaused = false;
@@ -375,28 +266,10 @@ export function startGame() {
 			window.location.reload();
 		});
 
-		// Background qui bouge, couvrent tout le canvas
 		layers.push(new ParallaxLayer({ image: montagneImage, speed: 0.3, y: 0, height: canvas.height }));
 		layers.push(new ParallaxLayer({ image: chateauImage, speed: 0.8, y: 0, height: canvas.height }));
 		layers.push(new ParallaxLayer({ image: sapinsImage, speed: 1.5, y: 0, height: canvas.height }));
 		layers.push(new ParallaxLayer({ image: solImage, speed: 2, y: 0, height: canvas.height }));
-
-		player = new Player(
-			canvas.width / 2 - targetWidth / 2,
-			canvas.height - 100,
-			targetWidth,
-			targetHeight,
-			playerImage
-		);
-		serverMovementRuntime.setScreenSize(canvas.width, canvas.height);
-		serverMovementRuntime.setProjectileConfig(fireRate, fireballSize);
-		const enemyRatio =
-			enemyImage.naturalHeight > 0
-				? enemyImage.naturalWidth / enemyImage.naturalHeight
-				: 1;
-		const safeEnemyRatio = Number.isFinite(enemyRatio) && enemyRatio > 0 ? enemyRatio : 1;
-		const enemyWidth = Math.round(spriteHeight * safeEnemyRatio);
-		serverMovementRuntime.setEnemyConfig(enemyWidth, spriteHeight);
 
 		window.addEventListener('keydown', handleKeyDown);
 		window.addEventListener('keyup', handleKeyUp);
