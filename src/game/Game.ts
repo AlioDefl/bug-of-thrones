@@ -14,6 +14,8 @@ import solImgSrc from './img/background/sol.png';
 
 const WORLD_WIDTH = 1920;
 const WORLD_HEIGHT = 1080;
+let modeShootAuto = false;
+let movementMode: 'keyboard' | 'mouse' = 'keyboard';
 
 interface ServerPlayerState {
 	x: number;
@@ -51,7 +53,6 @@ export function startGame() {
 	let updateIntervalId: number | null = null;
 	let renderFrameId: number | null = null;
 
-	let useMouse = false;
 	let mouseX = 0;
 	let mouseY = 0;
 
@@ -81,8 +82,8 @@ export function startGame() {
 			togglePauseMenu();
 			return;
 		}
+		if (movementMode !== 'keyboard') return;
 		keys[event.key] = true;
-		useMouse = false;
 	}
 
 	function togglePauseMenu() {
@@ -96,13 +97,14 @@ export function startGame() {
 	}
 
 	function handleKeyUp(event: KeyboardEvent) {
+		if (movementMode !== 'keyboard') return;
 		keys[event.key] = false;
 	}
 
 	function handleMouseMove(event: MouseEvent) {
+		if (movementMode !== 'mouse') return;
 		mouseX = event.clientX;
 		mouseY = event.clientY;
-		useMouse = true;
 	}
 
 	function update() {
@@ -110,12 +112,29 @@ export function startGame() {
 
 		if (mySocketId === null) mySocketId = socket.id ?? null;
 
+		const modeAuto = document.querySelector<HTMLInputElement>('#mode-auto')?.checked ?? false;
+		const nextMovementMode = document.querySelector<HTMLInputElement>('#move-mode-mouse')?.checked
+			? 'mouse'
+			: 'keyboard';
+
+		if (nextMovementMode !== movementMode) {
+			movementMode = nextMovementMode;
+			for (const key of Object.keys(keys)) {
+				keys[key] = false;
+			}
+		}
+		
+		if (modeAuto !== modeShootAuto) {
+			modeShootAuto = modeAuto;
+			socket.emit('player:modifyShootMode', { modeShootAuto});
+		}
+		
 		socket.emit('player:input', {
 			left: Boolean(keys['ArrowLeft'] || keys['q']),
 			right: Boolean(keys['ArrowRight'] || keys['d']),
 			up: Boolean(keys['ArrowUp'] || keys['z']),
 			down: Boolean(keys['ArrowDown'] || keys['s']),
-			useMouse,
+			useMouse: movementMode === 'mouse',
 			mouseX: mouseX / scaleX,
 			mouseY: mouseY / scaleY,
 		});
@@ -227,6 +246,19 @@ export function startGame() {
 
 		renderFrameId = requestAnimationFrame(render);
 	}
+	function handleCLick(event : MouseEvent) {
+		if (gameOver || isPaused) return;
+		if(modeShootAuto) return;
+		const rect = canvas.getBoundingClientRect();
+		
+		const canvasX = (event.clientX - rect.left)* (canvas.width / rect.width);
+		const canvasY = (event.clientY - rect.top)* (canvas.height / rect.height);
+		
+		const worldX = canvasX / scaleX;
+		const worldY = canvasY / scaleY;
+
+		socket.emit('player:click', { x: worldX, y: worldY });
+	}
 
 	function cleanup() {
 		if (updateIntervalId !== null) {
@@ -277,6 +309,7 @@ export function startGame() {
 
 		updateIntervalId = window.setInterval(update, 1000 / 60);
 		renderFrameId = requestAnimationFrame(render);
+		if(!modeShootAuto)canvas.addEventListener('click', handleCLick);
 	}
 
 	playerImage.addEventListener('load', init);
