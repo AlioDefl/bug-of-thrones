@@ -117,6 +117,18 @@ io.on('connection', (socket) => {
     players.delete(socket.id);
     io.emit('player_left', { id: socket.id });
   });
+  socket.on('player:modifyShootMode', (data) => {
+      const p = players.get(socket.id);
+      if (!p || p.lives <= 0) return;
+      p.fireballManager.setFireMode(data.modeShootAuto ? 'auto' : 'click');
+
+  });
+  socket.on('player:click', ({ x, y }: { x: number; y: number }) => {
+    const p = players.get(socket.id);
+    if (!p || p.lives <= 0) return;
+    p.fireballManager.queueClickShot(x, y);
+});
+
 });
 
 setInterval(() => {
