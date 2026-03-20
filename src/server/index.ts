@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
-import { MovementManager, type MovementInput, type PlayerMovementState } from '../src/server/MovementManager';
-import { FireballManager } from '../src/server/FireballManager';
-import { EnemyManager } from '../src/server/EnemyManager';
-import { CollisionManager } from '../src/server/CollisionManager';
-import { ScreenManager } from '../src/server/ScreenManager';
+import { MovementManager, type MovementInput, type PlayerMovementState } from './MovementManager';
+import { FireballManager } from './FireballManager';
+import { EnemyManager } from './EnemyManager';
+import { CollisionManager } from './CollisionManager';
+import { ScreenManager } from './ScreenManager';
 
 const PORT = Number(process.env.PORT ?? 3001);
 
@@ -133,7 +133,6 @@ io.on('connection', (socket) => {
 
 setInterval(() => {
   const bounds = screenManager.getBounds();
-
   const enemyStates = enemyManager.updateEnemies(bounds);
 
   lanceCooldown--;
