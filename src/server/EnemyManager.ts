@@ -4,6 +4,12 @@ import type { MobBehavior, MobRuntimeState, MobState, MobTemplate } from './Enem
 export type EnemyState = MobState;
 export type EnemyTemplate = MobTemplate;
 
+export interface EnemyDifficultyConfig {
+  minSpawnDelayMs: number;
+  maxSpawnDelayMs: number;
+  speedMultiplier: number;
+}
+
 const DEFAULT_MIN_SPAWN_DELAY_MS = 2000;
 const DEFAULT_MAX_SPAWN_DELAY_MS = 3000;
 const DEFAULT_ENEMY_SPEED_MIN = 2;
@@ -12,7 +18,7 @@ const FRAME_DURATION_MS = 1000 / 60;
 
 const DEFAULT_BEHAVIOR: MobBehavior = {
   update(mob, context) {
-    mob.x -= mob.speed * context.deltaFrames;
+    mob.x -= mob.speed * context.speedMultiplier * context.deltaFrames;
   },
 };
 
@@ -32,6 +38,7 @@ export class EnemyManager {
   private maxSpawnDelayMs = DEFAULT_MAX_SPAWN_DELAY_MS;
   private nextSpawnAt = 0;
   private lastUpdateAt = 0;
+  private speedMultiplier = 1;
 
   setConfig(
     enemyWidth: number,
@@ -71,6 +78,31 @@ export class EnemyManager {
     this.nextSpawnAt = 0;
   }
 
+  setDynamicDifficulty(config: EnemyDifficultyConfig, now = Date.now()): void {
+    const safeMinSpawnDelayMs =
+      Number.isFinite(config.minSpawnDelayMs) && config.minSpawnDelayMs > 0
+        ? config.minSpawnDelayMs
+        : this.minSpawnDelayMs;
+    const safeMaxSpawnDelayMs =
+      Number.isFinite(config.maxSpawnDelayMs) && config.maxSpawnDelayMs > 0
+        ? config.maxSpawnDelayMs
+        : this.maxSpawnDelayMs;
+    const safeSpeedMultiplier =
+      Number.isFinite(config.speedMultiplier) && config.speedMultiplier > 0
+        ? config.speedMultiplier
+        : this.speedMultiplier;
+
+    this.minSpawnDelayMs = Math.max(100, Math.round(safeMinSpawnDelayMs));
+    this.maxSpawnDelayMs = Math.max(this.minSpawnDelayMs, Math.round(safeMaxSpawnDelayMs));
+    this.speedMultiplier = Math.max(0.1, safeSpeedMultiplier);
+
+    if (this.nextSpawnAt !== 0) {
+      const remainingMs = Math.max(0, this.nextSpawnAt - now);
+      const clampedRemainingMs = this.clamp(remainingMs, 0, this.maxSpawnDelayMs);
+      this.nextSpawnAt = now + clampedRemainingMs;
+    }
+  }
+
   setTemplates(templates: ReadonlyArray<EnemyTemplate>): void {
     const normalizedTemplates = templates
       .map((template) => this.normalizeTemplate(template))
@@ -105,7 +137,7 @@ export class EnemyManager {
     for (const enemy of this.enemies) {
       enemy.ageMs += deltaMs;
       const template = this.getTemplate(enemy.type);
-      template.behavior.update(enemy, { bounds, deltaMs, deltaFrames });
+      template.behavior.update(enemy, { bounds, deltaMs, deltaFrames, speedMultiplier: this.speedMultiplier });
       enemy.y = this.clamp(enemy.y, 0, Math.max(0, bounds.height - enemy.height));
     }
 

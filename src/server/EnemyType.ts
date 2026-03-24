@@ -14,6 +14,7 @@ export interface MobBehaviorContext {
   bounds: ScreenBounds;
   deltaMs: number;
   deltaFrames: number;
+  speedMultiplier: number;
 }
 
 export interface MobRuntimeState extends MobState {
