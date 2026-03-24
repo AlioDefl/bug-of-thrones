@@ -316,7 +316,7 @@ const httpServer = createServer((_req, res) => {
 });
 
 const io = new Server(httpServer, {
-  cors: { origin: 'http://localhost:8000' },
+  cors: { origin: true },
 });
 
 io.on('connection', (socket) => {

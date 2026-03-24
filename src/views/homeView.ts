@@ -25,6 +25,8 @@ export function mountHomeView() {
 		return;
 	}
 
+	const socketServerUrl = `${window.location.protocol}//${window.location.hostname}:3001`;
+
 	const homeView = document.getElementById('home-view');
 	if (!homeView) return;
 
@@ -109,7 +111,7 @@ export function mountHomeView() {
 	});
 
 	disconnectLobbySocket();
-	lobbySocket = io('http://localhost:3001');
+	lobbySocket = io(socketServerUrl);
 
 	lobbySocket.on('connect', () => {
 		lobbySocket?.emit('lobby:list');

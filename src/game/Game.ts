@@ -41,6 +41,7 @@ interface StartGameOptions {
 
 export function startGame(options: StartGameOptions = {}) {
 	const requestedRoomId = options.roomId ?? '';
+	const socketServerUrl = `${window.location.protocol}//${window.location.hostname}:3001`;
 	const canvas = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
 	const context = canvas.getContext('2d')!;
 
@@ -51,7 +52,7 @@ export function startGame(options: StartGameOptions = {}) {
 	const scaleY = canvas.height / WORLD_HEIGHT;
 
 	const keys: Record<string, boolean> = {};
-	const socket = io('http://localhost:3001');
+	const socket = io(socketServerUrl);
 
 	let mySocketId: string | null = null;
 	let joinedRoomId: string | null = null;

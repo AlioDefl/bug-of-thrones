@@ -1,5 +1,44 @@
 # Bug of Thrones
 
+## Lancer le projet
+
+### En local (Node.js)
+
+```bash
+npm install
+npm run server
+```
+
+Dans un second terminal :
+
+```bash
+npm run start -- --host 0.0.0.0 --port 8000
+```
+
+Application : `http://localhost:8000`
+
+### Avec Podman (image unique serveur + client)
+
+```bash
+podman machine start
+podman build -t bug-of-thrones .
+podman run --rm -p 0.0.0.0:8000:8000 -p 0.0.0.0:3001:3001 bug-of-thrones
+```
+
+Application : `http://localhost:8000`
+
+### Avec Podman Compose
+
+```bash
+podman machine start
+podman compose -f podman-compose.yml up --build
+```
+
+Arrêt :
+
+```bash
+podman compose -f podman-compose.yml down
+```
 
 
 ## Getting started
