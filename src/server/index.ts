@@ -89,6 +89,7 @@ interface LanceData {
   y: number;
   width: number;
   height: number;
+  speedX: number;
 }
 
 interface DifficultyState {
@@ -196,6 +197,7 @@ function buildLobbyRoomSummary(room: GameRoom): LobbyRoomSummary {
 
 function getLobbyRoomList(): LobbyRoomSummary[] {
   return [...rooms.values()]
+    .filter(room => room.players.size > 0)
     .map(buildLobbyRoomSummary)
     .sort((a, b) => b.createdAt - a.createdAt);
 }
@@ -450,17 +452,29 @@ setInterval(() => {
     room.lanceCooldown -= 1;
     if (room.lanceCooldown <= 0 && enemyStates.length > 0) {
       const shooter = enemyStates[Math.floor(Math.random() * enemyStates.length)]!;
+
+      let lanceSpeedX = room.currentLanceSpeedX; // par défaut vers la gauche
+      const players = [...room.players.values()];
+      if (players.length > 0) {
+        const mainPlayer = players[0]!;
+        // Si le joueur est à droite de l'ennemi, tirer vers la droite
+        if (mainPlayer.x > shooter.x) {
+          lanceSpeedX = -lanceSpeedX; // inverser la direction
+        }
+      }
+
       room.lances.push({
         x: shooter.x,
         y: shooter.y + shooter.height * 0.5 - LANCE_HEIGHT / 2,
         width: LANCE_WIDTH,
         height: LANCE_HEIGHT,
+        speedX: lanceSpeedX,
       });
       room.lanceCooldown = room.currentLanceRate;
     }
 
     for (const lance of room.lances) {
-      lance.x += room.currentLanceSpeedX;
+      lance.x += lance.speedX;
     }
     room.lances = room.lances.filter((lance) => lance.x + lance.width > 0);
 
