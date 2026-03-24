@@ -60,6 +60,7 @@ export function startGame(options: StartGameOptions = {}) {
 	let isPaused = false;
 	let updateIntervalId: number | null = null;
 	let renderFrameId: number | null = null;
+	let pendingAction: 'retry' | 'mainmenu' | null = null;
 
 	let mouseX = 0;
 	let mouseY = 0;
@@ -165,8 +166,20 @@ export function startGame(options: StartGameOptions = {}) {
 				window.removeEventListener('keydown', handleKeyDown);
 				window.removeEventListener('keyup', handleKeyUp);
 				canvas.removeEventListener('mousemove', handleMouseMove);
+				canvas.removeEventListener('click', handleCLick);
+				toggleGameOverMenu();
 				socket.disconnect();
 			}
+		}
+	}
+
+	function toggleGameOverMenu() {
+		const gameoverMenu = document.getElementById('gameover-menu');
+		if (!gameoverMenu) return;
+		if (gameOver) {
+			gameoverMenu.classList.remove('hidden');
+		} else {
+			gameoverMenu.classList.add('hidden');
 		}
 	}
 
@@ -189,15 +202,6 @@ export function startGame(options: StartGameOptions = {}) {
 					playerNum++;
 				}
 			}
-		}
-
-		if (gameOver) {
-			context.fillStyle = 'rgba(0, 0, 0, 0.6)';
-			context.fillRect(0, 0, canvas.width, canvas.height);
-			context.fillStyle = 'red';
-			context.font = '48px Arial';
-			context.textAlign = 'center';
-			context.fillText('GAME OVER', canvas.width / 2, canvas.height / 2);
 		}
 	}
 
@@ -292,7 +296,16 @@ export function startGame(options: StartGameOptions = {}) {
 		window.removeEventListener('keyup', handleKeyUp);
 		canvas.removeEventListener('mousemove', handleMouseMove);
 		canvas.removeEventListener('click', handleCLick);
-		socket.disconnect();
+
+		// Masquer le menu de game over et le canvas
+		const gameoverMenu = document.getElementById('gameover-menu');
+		if (gameoverMenu) {
+			gameoverMenu.classList.add('hidden');
+		}
+		const gameView = document.getElementById('game-view');
+		if (gameView) {
+			gameView.classList.add('hidden');
+		}
 	}
 
 	function init() {
@@ -333,6 +346,37 @@ export function startGame(options: StartGameOptions = {}) {
 			socket.emit('game:leaveRoom');
 			cleanup();
 			window.location.reload();
+		});
+
+		const retryButton = document.getElementById('retry-button');
+		retryButton?.addEventListener('click', () => {
+			pendingAction = 'retry';
+			cleanup();
+			socket.emit('game:leaveRoom');
+			socket.disconnect();
+			setTimeout(() => {
+				if (pendingAction === 'retry') {
+					pendingAction = null;
+					startGame();
+				}
+			}, 500);
+		});
+
+		const mainmenuButton = document.getElementById('mainmenu-button');
+		mainmenuButton?.addEventListener('click', () => {
+			cleanup();
+			socket.emit('game:leaveRoom');
+			socket.disconnect();
+			setTimeout(() => {
+				window.location.reload();
+			}, 100);
+		});
+
+		socket.on('disconnect', () => {
+			if (pendingAction === 'retry') {
+				pendingAction = null;
+				startGame();
+			}
 		});
 
 		layers.push(new ParallaxLayer({ image: montagneImage, speed: 0.3, y: 0, height: canvas.height }));
