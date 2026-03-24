@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { Server } from 'socket.io';
+import { Server, type Socket } from 'socket.io';
 import { MovementManager, type MovementInput, type PlayerMovementState } from './MovementManager';
 import { FireballManager } from './FireballManager';
 import { EnemyManager, type EnemyTemplate } from './EnemyManager';
@@ -15,11 +15,22 @@ const PLAYER_HEIGHT = Math.round(WORLD_HEIGHT * 0.22);
 const PLAYER_WIDTH = Math.round(PLAYER_HEIGHT * 1.4);
 const FIREBALL_SIZE = Math.round(SPRITE_HEIGHT * 0.5);
 const FIRE_RATE = 30;
-const LANCE_RATE = 200;
-const LANCE_SPEED_X = -5;
+const BASE_LANCE_RATE = 200;
+const MIN_LANCE_RATE = 70;
+const BASE_LANCE_SPEED_X = -5;
+const MAX_LANCE_SPEED_X = -12;
 const LANCE_HEIGHT = Math.round(SPRITE_HEIGHT * 0.5);
 const LANCE_WIDTH = Math.round(LANCE_HEIGHT * 3);
 const KILL_POINTS = 100;
+const ENEMY_BASE_SPAWN_MIN_MS = 1900;
+const ENEMY_BASE_SPAWN_MAX_MS = 2800;
+const ENEMY_MIN_SPAWN_MIN_MS = 550;
+const ENEMY_MIN_SPAWN_MAX_MS = 1000;
+const ENEMY_MAX_SPEED_MULTIPLIER = 2.3;
+const DIFFICULTY_MAX_TIME_MS = 5 * 60_000;
+const DIFFICULTY_MAX_SCORE = 10_000;
+const EMPTY_ROOM_TTL_MS = 10 * 60_000;
+
 const ENEMY_TEMPLATES: EnemyTemplate[] = [
   {
     type: 'grunt',
@@ -30,7 +41,7 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
     maxSpeed: 3.2,
     behavior: {
       update(mob, context) {
-        mob.x -= mob.speed * context.deltaFrames;
+        mob.x -= mob.speed * context.speedMultiplier * context.deltaFrames;
       },
     },
   },
@@ -43,7 +54,7 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
     maxSpeed: 5,
     behavior: {
       update(mob, context) {
-        mob.x -= mob.speed * context.deltaFrames;
+        mob.x -= mob.speed * context.speedMultiplier * context.deltaFrames;
       },
     },
   },
@@ -56,7 +67,7 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
     maxSpeed: 2.8,
     behavior: {
       update(mob, context) {
-        mob.x -= mob.speed * context.deltaFrames;
+        mob.x -= mob.speed * context.speedMultiplier * context.deltaFrames;
         const amplitude = Math.max(20, mob.height * 0.5);
         mob.y = mob.baseY + Math.sin(mob.ageMs / 240) * amplitude;
       },
@@ -64,38 +75,28 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
   },
 ];
 
-// Coeur (pickup)
 interface HeartData {
   id: number;
   x: number;
   y: number;
   width: number;
   height: number;
-  ttl: number; // ticks restants
+  ttl: number;
 }
-
-const HEART_SPAWN_CHANCE_PER_TICK = 0.0001; // très rare (~0.15% par tick)
-const HEART_TTL_TICKS = 60 * 8; // dure 8 secondes si tick à 60 FPS
-const HEART_SIZE = Math.round(SPRITE_HEIGHT * 0.35);
-
-let SPAWN_POSITIONS = [
-  { x: 200, y: WORLD_HEIGHT - PLAYER_HEIGHT - 50 },
-  { x: 450, y: WORLD_HEIGHT - PLAYER_HEIGHT - 50 },
-];
-
-const screenManager = new ScreenManager();
-screenManager.setSize(WORLD_WIDTH, WORLD_HEIGHT);
-
-const enemyManager = new EnemyManager();
-enemyManager.setTemplates(ENEMY_TEMPLATES);
-
-const collisionManager = new CollisionManager();
 
 interface LanceData {
   x: number;
   y: number;
   width: number;
   height: number;
+}
+
+interface DifficultyState {
+  enemySpawnMinMs: number;
+  enemySpawnMaxMs: number;
+  enemySpeedMultiplier: number;
+  lanceRateFrames: number;
+  lanceSpeedX: number;
 }
 
 interface PlayerData {
@@ -111,14 +112,201 @@ interface PlayerData {
   invincibleTimer: number;
   movementManager: MovementManager;
   fireballManager: FireballManager;
-  score : number;
+  score: number;
 }
 
-const players = new Map<string, PlayerData>();
-let lances: LanceData[] = [];
-let lanceCooldown = LANCE_RATE;
-let hearts: HeartData[] = [];
-let nextHeartId = 1;
+interface GameRoom {
+  id: string;
+  createdAt: number;
+  startedAt: number;
+  players: Map<string, PlayerData>;
+  lances: LanceData[];
+  lanceCooldown: number;
+  currentLanceRate: number;
+  currentLanceSpeedX: number;
+  hearts: HeartData[];
+  nextHeartId: number;
+  enemyManager: EnemyManager;
+  collisionManager: CollisionManager;
+}
+
+interface LobbyRoomSummary {
+  id: string;
+  playerCount: number;
+  createdAt: number;
+}
+
+interface JoinRoomPayload {
+  roomId: string;
+}
+
+const HEART_SPAWN_CHANCE_PER_TICK = 0.0001;
+const HEART_TTL_TICKS = 60 * 8;
+const HEART_SIZE = Math.round(SPRITE_HEIGHT * 0.35);
+
+const SPAWN_POSITIONS = [
+  { x: 200, y: WORLD_HEIGHT - PLAYER_HEIGHT - 50 },
+  { x: 450, y: WORLD_HEIGHT - PLAYER_HEIGHT - 50 },
+];
+
+const screenManager = new ScreenManager();
+screenManager.setSize(WORLD_WIDTH, WORLD_HEIGHT);
+
+const rooms = new Map<string, GameRoom>();
+const socketToRoomId = new Map<string, string>();
+let nextRoomId = 1;
+
+function clamp(value: number, min: number, max: number): number {
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+
+function lerp(start: number, end: number, t: number): number {
+  return start + (end - start) * t;
+}
+
+function computeDifficulty(elapsedMs: number, totalScore: number): DifficultyState {
+  const timeProgress = clamp(elapsedMs / DIFFICULTY_MAX_TIME_MS, 0, 1);
+  const scoreProgress = clamp(totalScore / DIFFICULTY_MAX_SCORE, 0, 1);
+  const progress = clamp(timeProgress * 0.6 + scoreProgress * 0.4, 0, 1);
+
+  return {
+    enemySpawnMinMs: Math.round(lerp(ENEMY_BASE_SPAWN_MIN_MS, ENEMY_MIN_SPAWN_MIN_MS, progress)),
+    enemySpawnMaxMs: Math.round(lerp(ENEMY_BASE_SPAWN_MAX_MS, ENEMY_MIN_SPAWN_MAX_MS, progress)),
+    enemySpeedMultiplier: lerp(1, ENEMY_MAX_SPEED_MULTIPLIER, progress),
+    lanceRateFrames: Math.round(lerp(BASE_LANCE_RATE, MIN_LANCE_RATE, progress)),
+    lanceSpeedX: lerp(BASE_LANCE_SPEED_X, MAX_LANCE_SPEED_X, progress),
+  };
+}
+
+function createRoomId(): string {
+  const roomId = `room-${String(nextRoomId).padStart(4, '0')}`;
+  nextRoomId += 1;
+  return roomId;
+}
+
+function buildLobbyRoomSummary(room: GameRoom): LobbyRoomSummary {
+  return {
+    id: room.id,
+    playerCount: room.players.size,
+    createdAt: room.createdAt,
+  };
+}
+
+function getLobbyRoomList(): LobbyRoomSummary[] {
+  return [...rooms.values()]
+    .map(buildLobbyRoomSummary)
+    .sort((a, b) => b.createdAt - a.createdAt);
+}
+
+function createRoom(now = Date.now()): GameRoom {
+  const enemyManager = new EnemyManager();
+  enemyManager.setTemplates(ENEMY_TEMPLATES);
+
+  const initialDifficulty = computeDifficulty(0, 0);
+  enemyManager.setDynamicDifficulty({
+    minSpawnDelayMs: initialDifficulty.enemySpawnMinMs,
+    maxSpawnDelayMs: initialDifficulty.enemySpawnMaxMs,
+    speedMultiplier: initialDifficulty.enemySpeedMultiplier,
+  }, now);
+
+  return {
+    id: createRoomId(),
+    createdAt: now,
+    startedAt: now,
+    players: new Map(),
+    lances: [],
+    lanceCooldown: BASE_LANCE_RATE,
+    currentLanceRate: BASE_LANCE_RATE,
+    currentLanceSpeedX: BASE_LANCE_SPEED_X,
+    hearts: [],
+    nextHeartId: 1,
+    enemyManager,
+    collisionManager: new CollisionManager(),
+  };
+}
+
+function createPlayer(socketId: string, spawn: { x: number; y: number }): PlayerData {
+  const movementManager = new MovementManager();
+  const fireballManager = new FireballManager();
+  fireballManager.setConfig(FIRE_RATE, FIREBALL_SIZE);
+
+  return {
+    id: socketId,
+    x: spawn.x,
+    y: spawn.y,
+    width: PLAYER_WIDTH,
+    height: PLAYER_HEIGHT,
+    speedX: 0,
+    speedY: 0,
+    lives: 3,
+    invincible: false,
+    invincibleTimer: 0,
+    movementManager,
+    fireballManager,
+    score: 0,
+  };
+}
+
+function getRoomOfSocket(socketId: string): GameRoom | null {
+  const roomId = socketToRoomId.get(socketId);
+  if (!roomId) return null;
+  return rooms.get(roomId) ?? null;
+}
+
+function publishLobbyRooms(io: Server, target?: Socket): void {
+  const roomsList = getLobbyRoomList();
+  if (target) {
+    target.emit('lobby:rooms', roomsList);
+    return;
+  }
+  io.emit('lobby:rooms', roomsList);
+}
+
+function leaveCurrentRoom(io: Server, socket: Socket): void {
+  const roomId = socketToRoomId.get(socket.id);
+  if (!roomId) return;
+
+  const room = rooms.get(roomId);
+  socketToRoomId.delete(socket.id);
+  socket.leave(roomId);
+
+  if (!room) {
+    publishLobbyRooms(io);
+    return;
+  }
+
+  room.players.delete(socket.id);
+  io.to(room.id).emit('player_left', { id: socket.id });
+
+  if (room.players.size === 0) {
+    room.createdAt = Date.now();
+  }
+
+  publishLobbyRooms(io);
+}
+
+function joinRoom(io: Server, socket: Socket, roomId: string): boolean {
+  const room = rooms.get(roomId);
+  if (!room) return false;
+
+  leaveCurrentRoom(io, socket);
+
+  socket.join(room.id);
+  const spawnIndex = room.players.size % SPAWN_POSITIONS.length;
+  const spawn = SPAWN_POSITIONS[spawnIndex]!;
+  const player = createPlayer(socket.id, spawn);
+
+  room.players.set(socket.id, player);
+  socketToRoomId.set(socket.id, room.id);
+
+  io.to(room.id).emit('player_joined', { id: socket.id });
+  socket.emit('game:joined', { roomId: room.id });
+  publishLobbyRooms(io);
+
+  return true;
+}
 
 const httpServer = createServer((_req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
@@ -131,175 +319,253 @@ const io = new Server(httpServer, {
 
 io.on('connection', (socket) => {
   console.log(`[socket] connected: ${socket.id}`);
+  publishLobbyRooms(io, socket);
 
-  const spawnIndex = players.size % SPAWN_POSITIONS.length;
-  const spawn = SPAWN_POSITIONS[spawnIndex]!;
+  socket.on('lobby:list', () => {
+    publishLobbyRooms(io, socket);
+  });
 
-  const movementManager = new MovementManager();
-  const fireballManager = new FireballManager();
-  fireballManager.setConfig(FIRE_RATE, FIREBALL_SIZE);
+  socket.on('lobby:create', () => {
+    const room = createRoom();
+    rooms.set(room.id, room);
+    socket.emit('lobby:created', { roomId: room.id });
+    publishLobbyRooms(io);
+  });
 
-  const playerData: PlayerData = {
-    id: socket.id,
-    x: spawn.x,
-    y: spawn.y,
-    width: PLAYER_WIDTH,
-    height: PLAYER_HEIGHT,
-    speedX: 0,
-    speedY: 0,
-    lives: 3,
-    invincible: false,
-    invincibleTimer: 0,
-    movementManager,
-    fireballManager,
-    score : 0,
-  };
+  socket.on('game:createAndJoin', () => {
+    const room = createRoom();
+    rooms.set(room.id, room);
+    joinRoom(io, socket, room.id);
+  });
 
-  players.set(socket.id, playerData);
-  io.emit('player_joined', { id: socket.id });
+  socket.on('game:joinRoom', (payload: JoinRoomPayload) => {
+    const roomId = typeof payload?.roomId === 'string' ? payload.roomId : '';
+    if (!roomId) {
+      socket.emit('game:joinError', { message: 'Identifiant de partie invalide.' });
+      return;
+    }
+
+    const joined = joinRoom(io, socket, roomId);
+    if (!joined) {
+      socket.emit('game:joinError', { message: 'Partie introuvable ou déjà terminée.' });
+    }
+  });
+
+  socket.on('game:leaveRoom', () => {
+    leaveCurrentRoom(io, socket);
+  });
 
   socket.on('player:input', (input: MovementInput) => {
-    const p = players.get(socket.id);
-    if (!p || p.lives <= 0) return;
+    const room = getRoomOfSocket(socket.id);
+    if (!room) return;
+
+    const player = room.players.get(socket.id);
+    if (!player || player.lives <= 0) return;
 
     const state: PlayerMovementState = {
-      x: p.x, y: p.y,
-      width: p.width, height: p.height,
-      speedX: p.speedX, speedY: p.speedY,
+      x: player.x,
+      y: player.y,
+      width: player.width,
+      height: player.height,
+      speedX: player.speedX,
+      speedY: player.speedY,
     };
-    const next = p.movementManager.updatePlayer(state, input, screenManager.getBounds());
-    p.x = next.x;
-    p.y = next.y;
-    p.speedX = next.speedX;
-    p.speedY = next.speedY;
+
+    const next = player.movementManager.updatePlayer(state, input, screenManager.getBounds());
+    player.x = next.x;
+    player.y = next.y;
+    player.speedX = next.speedX;
+    player.speedY = next.speedY;
+  });
+
+  socket.on('player:modifyShootMode', (data: { modeShootAuto?: boolean }) => {
+    const room = getRoomOfSocket(socket.id);
+    if (!room) return;
+
+    const player = room.players.get(socket.id);
+    if (!player || player.lives <= 0) return;
+
+    player.fireballManager.setFireMode(data.modeShootAuto ? 'auto' : 'click');
+  });
+
+  socket.on('player:click', ({ x, y }: { x: number; y: number }) => {
+    const room = getRoomOfSocket(socket.id);
+    if (!room) return;
+
+    const player = room.players.get(socket.id);
+    if (!player || player.lives <= 0) return;
+
+    player.fireballManager.queueClickShot(x, y);
   });
 
   socket.on('disconnect', () => {
+    leaveCurrentRoom(io, socket);
     console.log(`[socket] disconnected: ${socket.id}`);
-    players.delete(socket.id);
-    io.emit('player_left', { id: socket.id });
   });
-  socket.on('player:modifyShootMode', (data) => {
-      const p = players.get(socket.id);
-      if (!p || p.lives <= 0) return;
-      p.fireballManager.setFireMode(data.modeShootAuto ? 'auto' : 'click');
-
-  });
-  socket.on('player:click', ({ x, y }: { x: number; y: number }) => {
-    const p = players.get(socket.id);
-    if (!p || p.lives <= 0) return;
-    p.fireballManager.queueClickShot(x, y);
-});
-
 });
 
 setInterval(() => {
+  const now = Date.now();
   const bounds = screenManager.getBounds();
-  const enemyStates = enemyManager.updateEnemies(bounds);
 
-  // Spawn rare de coeur aléatoire
-  if (Math.random() < HEART_SPAWN_CHANCE_PER_TICK) {
-    // spawn quelque part à droite (comme les ennemis) mais pas forcément sur le sol
-    const x = bounds.width - Math.random() * (bounds.width * 0.25);
-    const y = Math.random() * Math.max(0, bounds.height - HEART_SIZE);
-    hearts.push({ id: nextHeartId++, x, y, width: HEART_SIZE, height: HEART_SIZE, ttl: HEART_TTL_TICKS });
-  }
+  for (const [roomId, room] of rooms) {
+    if (room.players.size === 0 && now - room.createdAt > EMPTY_ROOM_TTL_MS) {
+      rooms.delete(roomId);
+      publishLobbyRooms(io);
+      continue;
+    }
 
-  lanceCooldown--;
-  if (lanceCooldown <= 0 && enemyStates.length > 0) {
-    const shooter = enemyStates[Math.floor(Math.random() * enemyStates.length)]!;
-    lances.push({
-      x: shooter.x,
-      y: shooter.y + shooter.height * 0.5 - LANCE_HEIGHT / 2,
-      width: LANCE_WIDTH,
-      height: LANCE_HEIGHT,
+    const totalScore = [...room.players.values()].reduce((sum, player) => sum + player.score, 0);
+    const elapsedMs = now - room.startedAt;
+    const difficulty = computeDifficulty(elapsedMs, totalScore);
+
+    room.enemyManager.setDynamicDifficulty({
+      minSpawnDelayMs: difficulty.enemySpawnMinMs,
+      maxSpawnDelayMs: difficulty.enemySpawnMaxMs,
+      speedMultiplier: difficulty.enemySpeedMultiplier,
+    }, now);
+
+    room.currentLanceRate = difficulty.lanceRateFrames;
+    room.currentLanceSpeedX = difficulty.lanceSpeedX;
+
+    if (room.lanceCooldown > room.currentLanceRate) {
+      room.lanceCooldown = room.currentLanceRate;
+    }
+
+    const enemyStates = room.enemyManager.updateEnemies(bounds, now);
+
+    if (Math.random() < HEART_SPAWN_CHANCE_PER_TICK) {
+      const x = bounds.width - Math.random() * (bounds.width * 0.25);
+      const y = Math.random() * Math.max(0, bounds.height - HEART_SIZE);
+      room.hearts.push({
+        id: room.nextHeartId++,
+        x,
+        y,
+        width: HEART_SIZE,
+        height: HEART_SIZE,
+        ttl: HEART_TTL_TICKS,
+      });
+    }
+
+    room.lanceCooldown -= 1;
+    if (room.lanceCooldown <= 0 && enemyStates.length > 0) {
+      const shooter = enemyStates[Math.floor(Math.random() * enemyStates.length)]!;
+      room.lances.push({
+        x: shooter.x,
+        y: shooter.y + shooter.height * 0.5 - LANCE_HEIGHT / 2,
+        width: LANCE_WIDTH,
+        height: LANCE_HEIGHT,
+      });
+      room.lanceCooldown = room.currentLanceRate;
+    }
+
+    for (const lance of room.lances) {
+      lance.x += room.currentLanceSpeedX;
+    }
+    room.lances = room.lances.filter((lance) => lance.x + lance.width > 0);
+
+    for (const heart of room.hearts) {
+      heart.x += room.currentLanceSpeedX;
+      heart.ttl -= 1;
+    }
+    room.hearts = room.hearts.filter((heart) => heart.ttl > 0 && heart.x + heart.width > 0);
+
+    const lanceStates = room.lances.map((lance) => ({
+      x: lance.x,
+      y: lance.y,
+      width: lance.width,
+      height: lance.height,
+    }));
+
+    const allRemovedLanceIndices = new Set<number>();
+    const playerStates: Record<string, object> = {};
+
+    for (const [playerId, player] of room.players) {
+      if (player.invincible) {
+        player.invincibleTimer -= 1;
+        if (player.invincibleTimer <= 0) player.invincible = false;
+      }
+
+      const state: PlayerMovementState = {
+        x: player.x,
+        y: player.y,
+        width: player.width,
+        height: player.height,
+        speedX: player.speedX,
+        speedY: player.speedY,
+      };
+
+      const fireballs = player.fireballManager.updateProjectiles(state, bounds);
+
+      const result = room.collisionManager.checkCollisions(
+        state,
+        player.invincible,
+        player.fireballManager.getFireballs(),
+        room.enemyManager.getEnemies(),
+        lanceStates,
+        room.hearts.map((heart) => ({
+          id: heart.id,
+          x: heart.x,
+          y: heart.y,
+          width: heart.width,
+          height: heart.height,
+        }))
+      );
+
+      if (result.removedFireballIds.length > 0) {
+        player.fireballManager.removeProjectilesByIds(result.removedFireballIds);
+      }
+
+      if (result.removedEnemyIds.length > 0) {
+        room.enemyManager.removeEnemiesByIds(result.removedEnemyIds);
+        player.score += result.removedEnemyIds.length * KILL_POINTS;
+      }
+
+      if (result.removedHeartIds.length > 0) {
+        const removedHearts = new Set(result.removedHeartIds);
+        room.hearts = room.hearts.filter((heart) => !removedHearts.has(heart.id));
+        player.lives += result.removedHeartIds.length;
+      }
+
+      for (const removedIndex of result.removedLanceIndices) {
+        allRemovedLanceIndices.add(removedIndex);
+      }
+
+      if (result.playerHit && player.lives > 0) {
+        player.lives -= 1;
+        player.invincible = true;
+        player.invincibleTimer = 120;
+      }
+
+      playerStates[playerId] = {
+        x: player.x,
+        y: player.y,
+        width: player.width,
+        height: player.height,
+        lives: player.lives,
+        score: player.score,
+        invincible: player.invincible,
+        fireballs,
+      };
+    }
+
+    if (allRemovedLanceIndices.size > 0) {
+      room.lances = room.lances.filter((_, index) => !allRemovedLanceIndices.has(index));
+    }
+
+    io.to(room.id).emit('game:state', {
+      players: playerStates,
+      enemies: enemyStates,
+      lances: lanceStates,
+      hearts: room.hearts.map((heart) => ({
+        id: heart.id,
+        x: Math.round(heart.x),
+        y: Math.round(heart.y),
+        width: heart.width,
+        height: heart.height,
+      })),
     });
-    lanceCooldown = LANCE_RATE;
   }
-
-  for (const lance of lances) {
-    lance.x += LANCE_SPEED_X;
-  }
-  lances = lances.filter(l => l.x + l.width > 0);
-
-  // Met à jour la position des coeurs et filtre ceux expirés ou hors-écran
-  for (const h of hearts) {
-    h.x += LANCE_SPEED_X; // déplace les coeurs comme les lances
-    h.ttl--;
-  }
-  hearts = hearts.filter(h => h.ttl > 0 && h.x + h.width > 0);
-
-  const lanceStates = lances.map(l => ({ x: l.x, y: l.y, width: l.width, height: l.height }));
-
-  const allRemovedLanceIndices = new Set<number>();
-  const playerStates: Record<string, object> = {};
-
-  for (const [id, p] of players) {
-    if (p.invincible) {
-      p.invincibleTimer--;
-      if (p.invincibleTimer <= 0) p.invincible = false;
-    }
-
-    const state: PlayerMovementState = {
-      x: p.x, y: p.y,
-      width: p.width, height: p.height,
-      speedX: p.speedX, speedY: p.speedY,
-    };
-
-    const fireballs = p.fireballManager.updateProjectiles(state, bounds);
-
-    const result = collisionManager.checkCollisions(
-      state,
-      p.invincible,
-      p.fireballManager.getFireballs(),
-      enemyManager.getEnemies(),
-      lanceStates,
-      hearts.map(h => ({ id: h.id, x: h.x, y: h.y, width: h.width, height: h.height }))
-    );
-
-    if (result.removedFireballIds.length > 0) {
-      p.fireballManager.removeProjectilesByIds(result.removedFireballIds);
-    }
-    if (result.removedEnemyIds.length > 0) {
-      enemyManager.removeEnemiesByIds(result.removedEnemyIds);
-      p.score += result.removedEnemyIds.length * KILL_POINTS;
-    }
-    if (result.removedHeartIds.length > 0) {
-      // retirer les coeurs
-      const removed = new Set(result.removedHeartIds);
-      hearts = hearts.filter(h => !removed.has(h.id));
-      // donner une vie pour chaque coeur ramassé
-      p.lives += result.removedHeartIds.length;
-    }
-    for (const idx of result.removedLanceIndices) {
-      allRemovedLanceIndices.add(idx);
-    }
-    if (result.playerHit && p.lives > 0) {
-      p.lives--;
-      p.invincible = true;
-      p.invincibleTimer = 120;
-    }
-
-    playerStates[id] = {
-      x: p.x, y: p.y,
-      width: p.width, height: p.height,
-      lives: p.lives,
-      score: p.score,
-      invincible: p.invincible,
-      fireballs,
-    };
-  }
-
-  if (allRemovedLanceIndices.size > 0) {
-    lances = lances.filter((_, i) => !allRemovedLanceIndices.has(i));
-  }
-
-  io.emit('game:state', {
-    players: playerStates,
-    enemies: enemyStates,
-    lances: lanceStates,
-    hearts: hearts.map(h => ({ id: h.id, x: Math.round(h.x), y: Math.round(h.y), width: h.width, height: h.height })),
-  });
 }, 1000 / 60);
 
 httpServer.listen(PORT, () => {
