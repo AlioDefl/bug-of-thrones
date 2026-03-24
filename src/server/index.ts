@@ -10,14 +10,14 @@ const PORT = Number(process.env.PORT ?? 3001);
 
 const WORLD_WIDTH = 1920;
 const WORLD_HEIGHT = 1080;
-const SPRITE_HEIGHT = Math.round(WORLD_HEIGHT * 0.08);
+const SPRITE_HEIGHT = Math.round(WORLD_HEIGHT * 0.15);
 const PLAYER_HEIGHT = Math.round(WORLD_HEIGHT * 0.22);
 const PLAYER_WIDTH = Math.round(PLAYER_HEIGHT * 1.4);
 const FIREBALL_SIZE = Math.round(SPRITE_HEIGHT * 0.5);
 const FIRE_RATE = 30;
-const LANCE_RATE = 90;
-const LANCE_SPEED_X = -7;
-const LANCE_HEIGHT = Math.round(SPRITE_HEIGHT * 0.4);
+const LANCE_RATE = 200;
+const LANCE_SPEED_X = -5;
+const LANCE_HEIGHT = Math.round(SPRITE_HEIGHT * 0.5);
 const LANCE_WIDTH = Math.round(LANCE_HEIGHT * 3);
 const KILL_POINTS = 100;
 
