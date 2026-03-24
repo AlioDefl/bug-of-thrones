@@ -19,6 +19,7 @@ const LANCE_RATE = 90;
 const LANCE_SPEED_X = -7;
 const LANCE_HEIGHT = Math.round(SPRITE_HEIGHT * 0.4);
 const LANCE_WIDTH = Math.round(LANCE_HEIGHT * 3);
+const KILL_POINTS = 100;
 
 const SPAWN_POSITIONS = [
   { x: 200, y: WORLD_HEIGHT - PLAYER_HEIGHT - 50 },
@@ -53,6 +54,7 @@ interface PlayerData {
   invincibleTimer: number;
   movementManager: MovementManager;
   fireballManager: FireballManager;
+  score : number;
 }
 
 const players = new Map<string, PlayerData>();
@@ -91,6 +93,7 @@ io.on('connection', (socket) => {
     invincibleTimer: 0,
     movementManager,
     fireballManager,
+    score : 0,
   };
 
   players.set(socket.id, playerData);
@@ -184,6 +187,7 @@ setInterval(() => {
     }
     if (result.removedEnemyIds.length > 0) {
       enemyManager.removeEnemiesByIds(result.removedEnemyIds);
+      p.score += result.removedEnemyIds.length * KILL_POINTS;
     }
     for (const idx of result.removedLanceIndices) {
       allRemovedLanceIndices.add(idx);
@@ -198,6 +202,7 @@ setInterval(() => {
       x: p.x, y: p.y,
       width: p.width, height: p.height,
       lives: p.lives,
+      score: p.score,
       invincible: p.invincible,
       fireballs,
     };

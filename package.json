@@ -1,7 +1,7 @@
 {
   "name": "jsae",
   "version": "1.0.0",
-  "main": "server/index.ts",
+  "main": "src/server/index.ts",
   "private": true,
   "type": "module",
   "description": "TP de JSAE à l'IUT de Lille - reproduction interdite",
@@ -12,7 +12,7 @@
     "start": "vite --port=8000",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "server": "tsx server/index.ts",
+    "server": "tsx src/server/index.ts",
     "test": "node --import tsx --test",
     "test:watch": "node --import tsx --test --watch"
   },
