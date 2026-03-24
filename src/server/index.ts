@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { MovementManager, type MovementInput, type PlayerMovementState } from './MovementManager';
 import { FireballManager } from './FireballManager';
-import { EnemyManager } from './EnemyManager';
+import { EnemyManager, type EnemyTemplate } from './EnemyManager';
 import { CollisionManager } from './CollisionManager';
 import { ScreenManager } from './ScreenManager';
 
@@ -10,16 +10,59 @@ const PORT = Number(process.env.PORT ?? 3001);
 
 const WORLD_WIDTH = 1920;
 const WORLD_HEIGHT = 1080;
-const SPRITE_HEIGHT = Math.round(WORLD_HEIGHT * 0.08);
+const SPRITE_HEIGHT = Math.round(WORLD_HEIGHT * 0.15);
 const PLAYER_HEIGHT = Math.round(WORLD_HEIGHT * 0.22);
 const PLAYER_WIDTH = Math.round(PLAYER_HEIGHT * 1.4);
 const FIREBALL_SIZE = Math.round(SPRITE_HEIGHT * 0.5);
 const FIRE_RATE = 30;
-const LANCE_RATE = 90;
-const LANCE_SPEED_X = -7;
-const LANCE_HEIGHT = Math.round(SPRITE_HEIGHT * 0.4);
+const LANCE_RATE = 200;
+const LANCE_SPEED_X = -5;
+const LANCE_HEIGHT = Math.round(SPRITE_HEIGHT * 0.5);
 const LANCE_WIDTH = Math.round(LANCE_HEIGHT * 3);
 const KILL_POINTS = 100;
+const ENEMY_TEMPLATES: EnemyTemplate[] = [
+  {
+    type: 'grunt',
+    weight: 55,
+    width: SPRITE_HEIGHT,
+    height: SPRITE_HEIGHT,
+    minSpeed: 2,
+    maxSpeed: 3.2,
+    behavior: {
+      update(mob, context) {
+        mob.x -= mob.speed * context.deltaFrames;
+      },
+    },
+  },
+  {
+    type: 'scout',
+    weight: 30,
+    width: Math.round(SPRITE_HEIGHT * 0.78),
+    height: Math.round(SPRITE_HEIGHT * 0.78),
+    minSpeed: 3.4,
+    maxSpeed: 5,
+    behavior: {
+      update(mob, context) {
+        mob.x -= mob.speed * context.deltaFrames;
+      },
+    },
+  },
+  {
+    type: 'waver',
+    weight: 15,
+    width: Math.round(SPRITE_HEIGHT * 1.2),
+    height: Math.round(SPRITE_HEIGHT * 1.2),
+    minSpeed: 1.8,
+    maxSpeed: 2.8,
+    behavior: {
+      update(mob, context) {
+        mob.x -= mob.speed * context.deltaFrames;
+        const amplitude = Math.max(20, mob.height * 0.5);
+        mob.y = mob.baseY + Math.sin(mob.ageMs / 240) * amplitude;
+      },
+    },
+  },
+];
 
 const SPAWN_POSITIONS = [
   { x: 200, y: WORLD_HEIGHT - PLAYER_HEIGHT - 50 },
@@ -30,7 +73,7 @@ const screenManager = new ScreenManager();
 screenManager.setSize(WORLD_WIDTH, WORLD_HEIGHT);
 
 const enemyManager = new EnemyManager();
-enemyManager.setConfig(SPRITE_HEIGHT, SPRITE_HEIGHT);
+enemyManager.setTemplates(ENEMY_TEMPLATES);
 
 const collisionManager = new CollisionManager();
 
