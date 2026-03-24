@@ -200,22 +200,50 @@ main {
     font-size: 14px;
 }
 
-.join-room-button {
-    padding: 8px 10px;
-    border-radius: 6px;
-    border: 1px solid #8b6f3d;
-    background: #242424;
-    color: white;
+#gameover-menu {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.gameover-window {
+    background: rgba(15, 15, 15, 0.95);
+    border: 2px solid #d4af37;
+    border-radius: 10px;
+    padding: 40px 60px;
+    text-align: center;
+    backdrop-filter: blur(3px);
+}
+
+.gameover-window h3 {
+    margin: 0 0 30px 0;
+    font-size: 48px;
+    color: #ff4444;
+    font-weight: bold;
+    text-shadow: 0 0 10px rgba(255, 0, 0, 0.3);
+}
+
+.gameover-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.gameover-buttons button {
+    padding: 12px 30px;
+    font-size: 16px;
     cursor: pointer;
+    border-radius: 6px;
+    border: 1px solid #d4af37;
+    background: #222;
+    color: #d4af37;
+    font-weight: bold;
+    transition: all 0.2s;
 }
 
-.join-room-button:hover {
-    background: #2f2f2f;
-}
-
-.rooms-empty {
-    margin: 0;
-    font-size: 14px;
-    color: #d6d6d6;
-    text-align: left;
+.gameover-buttons button:hover {
+    background: #333;
+    box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
 }
