@@ -1,40 +1,86 @@
 import type { ScreenBounds } from './ScreenManager';
+import type { MobBehavior, MobRuntimeState, MobState, MobTemplate } from './EnemyType';
 
-export interface EnemyState {
-  id: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  speed: number;
-}
+export type EnemyState = MobState;
+export type EnemyTemplate = MobTemplate;
+
+const DEFAULT_MIN_SPAWN_DELAY_MS = 2000;
+const DEFAULT_MAX_SPAWN_DELAY_MS = 3000;
+const DEFAULT_ENEMY_SPEED_MIN = 2;
+const DEFAULT_ENEMY_SPEED_MAX = 4;
+const FRAME_DURATION_MS = 1000 / 60;
+
+const DEFAULT_BEHAVIOR: MobBehavior = {
+  update(mob, context) {
+    mob.x -= mob.speed * context.deltaFrames;
+  },
+};
 
 export class EnemyManager {
-  private enemies: EnemyState[] = [];
+  private enemies: MobRuntimeState[] = [];
   private nextEnemyId = 1;
-  private enemyWidth = 50;
-  private enemyHeight = 50;
-  private minSpawnDelayMs = 2000;
-  private maxSpawnDelayMs = 3000;
+  private templates: EnemyTemplate[] = [{
+    type: 'default',
+    weight: 1,
+    width: 50,
+    height: 50,
+    minSpeed: DEFAULT_ENEMY_SPEED_MIN,
+    maxSpeed: DEFAULT_ENEMY_SPEED_MAX,
+    behavior: DEFAULT_BEHAVIOR,
+  }];
+  private minSpawnDelayMs = DEFAULT_MIN_SPAWN_DELAY_MS;
+  private maxSpawnDelayMs = DEFAULT_MAX_SPAWN_DELAY_MS;
   private nextSpawnAt = 0;
+  private lastUpdateAt = 0;
 
   setConfig(
     enemyWidth: number,
     enemyHeight: number,
-    minSpawnDelayMs = 2000,
-    maxSpawnDelayMs = 3000
+    minSpawnDelayMs = DEFAULT_MIN_SPAWN_DELAY_MS,
+    maxSpawnDelayMs = DEFAULT_MAX_SPAWN_DELAY_MS
   ): void {
-    const safeEnemyWidth = Number.isFinite(enemyWidth) && enemyWidth > 0 ? enemyWidth : this.enemyWidth;
-    const safeEnemyHeight = Number.isFinite(enemyHeight) && enemyHeight > 0 ? enemyHeight : this.enemyHeight;
+    const baseTemplate = this.templates[0];
+    const safeEnemyWidth = Number.isFinite(enemyWidth) && enemyWidth > 0 ? enemyWidth : baseTemplate.width;
+    const safeEnemyHeight = Number.isFinite(enemyHeight) && enemyHeight > 0 ? enemyHeight : baseTemplate.height;
+
+    this.setTemplates([
+      {
+        type: 'default',
+        weight: 1,
+        width: safeEnemyWidth,
+        height: safeEnemyHeight,
+        minSpeed: DEFAULT_ENEMY_SPEED_MIN,
+        maxSpeed: DEFAULT_ENEMY_SPEED_MAX,
+        behavior: DEFAULT_BEHAVIOR,
+      },
+    ]);
+    this.setSpawnDelay(minSpawnDelayMs, maxSpawnDelayMs);
+  }
+
+  setSpawnDelay(
+    minSpawnDelayMs = DEFAULT_MIN_SPAWN_DELAY_MS,
+    maxSpawnDelayMs = DEFAULT_MAX_SPAWN_DELAY_MS
+  ): void {
     const safeMinSpawnDelayMs =
       Number.isFinite(minSpawnDelayMs) && minSpawnDelayMs > 0 ? minSpawnDelayMs : this.minSpawnDelayMs;
     const safeMaxSpawnDelayMs =
       Number.isFinite(maxSpawnDelayMs) && maxSpawnDelayMs > 0 ? maxSpawnDelayMs : this.maxSpawnDelayMs;
 
-    this.enemyWidth = Math.max(1, Math.round(safeEnemyWidth));
-    this.enemyHeight = Math.max(1, Math.round(safeEnemyHeight));
     this.minSpawnDelayMs = Math.max(100, Math.round(safeMinSpawnDelayMs));
     this.maxSpawnDelayMs = Math.max(this.minSpawnDelayMs, Math.round(safeMaxSpawnDelayMs));
+    this.nextSpawnAt = 0;
+  }
+
+  setTemplates(templates: ReadonlyArray<EnemyTemplate>): void {
+    const normalizedTemplates = templates
+      .map((template) => this.normalizeTemplate(template))
+      .filter((template): template is EnemyTemplate => template !== null);
+
+    if (normalizedTemplates.length === 0) {
+      return;
+    }
+
+    this.templates = normalizedTemplates;
     this.nextSpawnAt = 0;
   }
 
@@ -43,17 +89,28 @@ export class EnemyManager {
       this.scheduleNextSpawn(now);
     }
 
+    if (this.lastUpdateAt === 0) {
+      this.lastUpdateAt = now;
+    }
+
+    const deltaMs = Math.max(1, now - this.lastUpdateAt);
+    const deltaFrames = deltaMs / FRAME_DURATION_MS;
+    this.lastUpdateAt = now;
+
     if (now >= this.nextSpawnAt) {
       this.spawnEnemy(bounds);
       this.scheduleNextSpawn(now);
     }
 
     for (const enemy of this.enemies) {
-      enemy.x -= enemy.speed;
+      enemy.ageMs += deltaMs;
+      const template = this.getTemplate(enemy.type);
+      template.behavior.update(enemy, { bounds, deltaMs, deltaFrames });
+      enemy.y = this.clamp(enemy.y, 0, Math.max(0, bounds.height - enemy.height));
     }
 
     this.enemies = this.enemies.filter((enemy) => enemy.x + enemy.width >= 0);
-    return this.enemies;
+    return this.getEnemies();
   }
 
   removeEnemiesByIds(ids: number[]): void {
@@ -64,22 +121,97 @@ export class EnemyManager {
   }
 
   getEnemies(): ReadonlyArray<EnemyState> {
-    return this.enemies;
+    return this.enemies.map((enemy) => ({
+      id: enemy.id,
+      type: enemy.type,
+      x: enemy.x,
+      y: enemy.y,
+      width: enemy.width,
+      height: enemy.height,
+      speed: enemy.speed,
+    }));
   }
 
   private spawnEnemy(bounds: ScreenBounds): void {
+    const template = this.pickTemplate();
+    const yMax = Math.max(0, bounds.height - template.height);
+    const baseY = Math.random() * yMax;
+
     this.enemies.push({
       id: this.nextEnemyId++,
+      type: template.type,
       x: bounds.width,
-      y: Math.random() * Math.max(0, bounds.height - this.enemyHeight),
-      width: this.enemyWidth,
-      height: this.enemyHeight,
-      speed: 2 + Math.random() * 2,
+      y: baseY,
+      width: template.width,
+      height: template.height,
+      speed: this.randomBetween(template.minSpeed, template.maxSpeed),
+      baseY,
+      ageMs: 0,
     });
   }
 
+  private getTemplate(type: EnemyTemplate['type']): EnemyTemplate {
+    return this.templates.find((template) => template.type === type) ?? this.templates[0]!;
+  }
+
+  private pickTemplate(): EnemyTemplate {
+    const totalWeight = this.templates.reduce((sum, template) => sum + template.weight, 0);
+    if (totalWeight <= 0) {
+      return this.templates[0]!;
+    }
+
+    let cursor = Math.random() * totalWeight;
+    for (const template of this.templates) {
+      cursor -= template.weight;
+      if (cursor <= 0) {
+        return template;
+      }
+    }
+
+    return this.templates[this.templates.length - 1]!;
+  }
+
   private scheduleNextSpawn(now: number): void {
-    const delay = this.minSpawnDelayMs + Math.random() * (this.maxSpawnDelayMs - this.minSpawnDelayMs);
+    const delay = this.randomBetween(this.minSpawnDelayMs, this.maxSpawnDelayMs);
     this.nextSpawnAt = now + delay;
+  }
+
+  private normalizeTemplate(template: EnemyTemplate): EnemyTemplate | null {
+    if (typeof template.behavior?.update !== 'function') {
+      return null;
+    }
+
+    const safeWeight = Number.isFinite(template.weight) ? template.weight : 0;
+    const safeWidth = Number.isFinite(template.width) ? template.width : 0;
+    const safeHeight = Number.isFinite(template.height) ? template.height : 0;
+    const safeMinSpeed = Number.isFinite(template.minSpeed) ? template.minSpeed : DEFAULT_ENEMY_SPEED_MIN;
+    const safeMaxSpeed = Number.isFinite(template.maxSpeed) ? template.maxSpeed : DEFAULT_ENEMY_SPEED_MAX;
+
+    if (safeWeight <= 0 || safeWidth <= 0 || safeHeight <= 0) {
+      return null;
+    }
+
+    const minSpeed = Math.max(0.1, safeMinSpeed);
+    const maxSpeed = Math.max(minSpeed, safeMaxSpeed);
+
+    return {
+      type: template.type,
+      weight: safeWeight,
+      width: Math.max(1, Math.round(safeWidth)),
+      height: Math.max(1, Math.round(safeHeight)),
+      minSpeed,
+      maxSpeed,
+      behavior: template.behavior,
+    };
+  }
+
+  private randomBetween(min: number, max: number): number {
+    return min + Math.random() * (max - min);
+  }
+
+  private clamp(value: number, min: number, max: number): number {
+    if (value < min) return min;
+    if (value > max) return max;
+    return value;
   }
 }
