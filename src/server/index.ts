@@ -64,7 +64,21 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
   },
 ];
 
-const SPAWN_POSITIONS = [
+// Coeur (pickup)
+interface HeartData {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  ttl: number; // ticks restants
+}
+
+const HEART_SPAWN_CHANCE_PER_TICK = 0.0001; // très rare (~0.15% par tick)
+const HEART_TTL_TICKS = 60 * 8; // dure 8 secondes si tick à 60 FPS
+const HEART_SIZE = Math.round(SPRITE_HEIGHT * 0.35);
+
+let SPAWN_POSITIONS = [
   { x: 200, y: WORLD_HEIGHT - PLAYER_HEIGHT - 50 },
   { x: 450, y: WORLD_HEIGHT - PLAYER_HEIGHT - 50 },
 ];
@@ -103,6 +117,8 @@ interface PlayerData {
 const players = new Map<string, PlayerData>();
 let lances: LanceData[] = [];
 let lanceCooldown = LANCE_RATE;
+let hearts: HeartData[] = [];
+let nextHeartId = 1;
 
 const httpServer = createServer((_req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
@@ -181,6 +197,14 @@ setInterval(() => {
   const bounds = screenManager.getBounds();
   const enemyStates = enemyManager.updateEnemies(bounds);
 
+  // Spawn rare de coeur aléatoire
+  if (Math.random() < HEART_SPAWN_CHANCE_PER_TICK) {
+    // spawn quelque part à droite (comme les ennemis) mais pas forcément sur le sol
+    const x = bounds.width - Math.random() * (bounds.width * 0.25);
+    const y = Math.random() * Math.max(0, bounds.height - HEART_SIZE);
+    hearts.push({ id: nextHeartId++, x, y, width: HEART_SIZE, height: HEART_SIZE, ttl: HEART_TTL_TICKS });
+  }
+
   lanceCooldown--;
   if (lanceCooldown <= 0 && enemyStates.length > 0) {
     const shooter = enemyStates[Math.floor(Math.random() * enemyStates.length)]!;
@@ -197,6 +221,13 @@ setInterval(() => {
     lance.x += LANCE_SPEED_X;
   }
   lances = lances.filter(l => l.x + l.width > 0);
+
+  // Met à jour la position des coeurs et filtre ceux expirés ou hors-écran
+  for (const h of hearts) {
+    h.x += LANCE_SPEED_X; // déplace les coeurs comme les lances
+    h.ttl--;
+  }
+  hearts = hearts.filter(h => h.ttl > 0 && h.x + h.width > 0);
 
   const lanceStates = lances.map(l => ({ x: l.x, y: l.y, width: l.width, height: l.height }));
 
@@ -223,6 +254,7 @@ setInterval(() => {
       p.fireballManager.getFireballs(),
       enemyManager.getEnemies(),
       lanceStates,
+      hearts.map(h => ({ id: h.id, x: h.x, y: h.y, width: h.width, height: h.height }))
     );
 
     if (result.removedFireballIds.length > 0) {
@@ -231,6 +263,13 @@ setInterval(() => {
     if (result.removedEnemyIds.length > 0) {
       enemyManager.removeEnemiesByIds(result.removedEnemyIds);
       p.score += result.removedEnemyIds.length * KILL_POINTS;
+    }
+    if (result.removedHeartIds.length > 0) {
+      // retirer les coeurs
+      const removed = new Set(result.removedHeartIds);
+      hearts = hearts.filter(h => !removed.has(h.id));
+      // donner une vie pour chaque coeur ramassé
+      p.lives += result.removedHeartIds.length;
     }
     for (const idx of result.removedLanceIndices) {
       allRemovedLanceIndices.add(idx);
@@ -259,6 +298,7 @@ setInterval(() => {
     players: playerStates,
     enemies: enemyStates,
     lances: lanceStates,
+    hearts: hearts.map(h => ({ id: h.id, x: Math.round(h.x), y: Math.round(h.y), width: h.width, height: h.height })),
   });
 }, 1000 / 60);
 

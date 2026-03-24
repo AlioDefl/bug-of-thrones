@@ -7,6 +7,7 @@ import playerImgSrc from './img/sprite/dragon.png';
 import fireballImgSrc from './img/sprite/fireball.png';
 import enemyImgSrc from './img/sprite/heros.png';
 import lanceImgSrc from './img/lance.png';
+import heartImgSrc from './img/coeur.png';
 import montagneImgSrc from './img/background/montagne.png';
 import chateauImgSrc from './img/background/chateau.png';
 import sapinsImgSrc from './img/background/sapins.png';
@@ -31,6 +32,7 @@ interface ServerGameState {
 	players: Record<string, ServerPlayerState>;
 	enemies: EnemyState[];
 	lances: Array<{ x: number; y: number; width: number; height: number }>;
+	hearts: Array<{ id: number; x: number; y: number; width: number; height: number }>;
 }
 
 export function startGame() {
@@ -60,6 +62,7 @@ export function startGame() {
 	const enemyImage = new Image();
 	const fireballImage = new Image();
 	const lanceImage = new Image();
+	const heartImage = new Image();
 	const montagneImage = new Image();
 	const chateauImage = new Image();
 	const sapinsImage = new Image();
@@ -69,6 +72,7 @@ export function startGame() {
 	enemyImage.src = enemyImgSrc;
 	fireballImage.src = fireballImgSrc;
 	lanceImage.src = lanceImgSrc;
+	heartImage.src = heartImgSrc;
 	montagneImage.src = montagneImgSrc;
 	chateauImage.src = chateauImgSrc;
 	sapinsImage.src = sapinsImgSrc;
@@ -238,6 +242,14 @@ export function startGame() {
 					lanceImage,
 					Math.round(lance.x * scaleX), Math.round(lance.y * scaleY),
 					Math.round(lance.width * scaleX), Math.round(lance.height * scaleY),
+				);
+			}
+
+			for (const heart of serverGameState.hearts) {
+				context.drawImage(
+					heartImage,
+					Math.round(heart.x * scaleX), Math.round(heart.y * scaleY),
+					Math.round(heart.width * scaleX), Math.round(heart.height * scaleY),
 				);
 			}
 		}

@@ -60,7 +60,8 @@ export class ServerMovementRuntime {
       playerInvincible,
       this.fireballManager.getFireballs(),
       this.enemyManager.getEnemies(),
-      lances
+      lances,
+      []
     );
   }
 }

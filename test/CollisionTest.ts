@@ -8,6 +8,7 @@ const result = manager.checkCollisions(
 	false,
 	[],
 	[{ id: 1, type: 'grunt', x: 110, y: 110, width: 40, height: 40, speed: 2 }],
+	[],
 	[]
 );
 

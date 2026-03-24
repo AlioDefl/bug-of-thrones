@@ -16,10 +16,20 @@ export interface LanceState {
   height: number;
 }
 
+// Nouveau: état d'un coeur ramassable
+export interface HeartState {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface CollisionResult {
   removedFireballIds: number[];
   removedEnemyIds: number[];
   removedLanceIndices: number[];
+  removedHeartIds: number[];
   playerHit: boolean;
 }
 
@@ -29,17 +39,20 @@ export class CollisionManager {
   private readonly enemyHitboxFactor = 0.6;
   private readonly fireballHitboxFactor = 0.8;
   private readonly lanceHitboxFactor = 0.7;
+  private readonly heartHitboxFactor = 0.75;
 
   checkCollisions(
     player: PlayerMovementState,
     playerInvincible: boolean,
     fireballs: ReadonlyArray<FireballState>,
     enemies: ReadonlyArray<EnemyState>,
-    lances: ReadonlyArray<LanceState>
+    lances: ReadonlyArray<LanceState>,
+    hearts: ReadonlyArray<HeartState>
   ): CollisionResult {
     const removedFireballIds: number[] = [];
     const removedEnemyIds: number[] = [];
     const removedLanceIndices: number[] = [];
+    const removedHeartIds: number[] = [];
     let playerHit = false;
 
     const fireballIdsRemoved = new Set<number>();
@@ -96,7 +109,21 @@ export class CollisionManager {
       }
     }
 
-    return { removedFireballIds, removedEnemyIds, removedLanceIndices, playerHit };
+    // Collision player <-> heart (ramassage)
+    // Les coeurs sont ramassables même si le joueur est invincible
+    if (!playerHit) {
+      const playerHitbox = this.shrinkHitbox(player, this.playerHitboxFactor);
+      for (const heart of hearts) {
+        if (removedHeartIds.includes(heart.id)) continue;
+        const heartHitbox = this.shrinkHitbox(heart, this.heartHitboxFactor);
+        if (this.aabbCollision(playerHitbox, heartHitbox)) {
+          removedHeartIds.push(heart.id);
+          // Ne break pas: un joueur peut ramasser plusieurs coeurs en théorie
+        }
+      }
+    }
+
+    return { removedFireballIds, removedEnemyIds, removedLanceIndices, removedHeartIds, playerHit };
   }
 
   // Réduit la hitbox en la centrant sur le sprite
