@@ -166,3 +166,56 @@ main {
 .home-buttons button:hover {
     background: #333;
 }
+
+.rooms-list {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.room-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border: 1px solid #6a5a38;
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: rgba(20, 20, 20, 0.8);
+}
+
+.room-meta {
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    gap: 2px;
+    font-size: 13px;
+}
+
+.room-meta strong {
+    color: #d4af37;
+    font-size: 14px;
+}
+
+.join-room-button {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #8b6f3d;
+    background: #242424;
+    color: white;
+    cursor: pointer;
+}
+
+.join-room-button:hover {
+    background: #2f2f2f;
+}
+
+.rooms-empty {
+    margin: 0;
+    font-size: 14px;
+    color: #d6d6d6;
+    text-align: left;
+}

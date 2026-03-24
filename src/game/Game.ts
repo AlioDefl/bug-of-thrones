@@ -35,7 +35,12 @@ interface ServerGameState {
 	hearts: Array<{ id: number; x: number; y: number; width: number; height: number }>;
 }
 
-export function startGame() {
+interface StartGameOptions {
+	roomId?: string;
+}
+
+export function startGame(options: StartGameOptions = {}) {
+	const requestedRoomId = options.roomId ?? '';
 	const canvas = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
 	const context = canvas.getContext('2d')!;
 
@@ -49,6 +54,7 @@ export function startGame() {
 	const socket = io('http://localhost:3001');
 
 	let mySocketId: string | null = null;
+	let joinedRoomId: string | null = null;
 	let serverGameState: ServerGameState | null = null;
 	let gameOver = false;
 	let isPaused = false;
@@ -113,6 +119,7 @@ export function startGame() {
 
 	function update() {
 		if (gameOver || isPaused) return;
+		if (joinedRoomId === null) return;
 
 		if (mySocketId === null) mySocketId = socket.id ?? null;
 
@@ -284,14 +291,31 @@ export function startGame() {
 		window.removeEventListener('keydown', handleKeyDown);
 		window.removeEventListener('keyup', handleKeyUp);
 		canvas.removeEventListener('mousemove', handleMouseMove);
+		canvas.removeEventListener('click', handleCLick);
 		socket.disconnect();
 	}
 
 	function init() {
-		socket.emit('connexion', { token: localStorage.getItem('session_token') });
-
 		socket.on('connect', () => {
 			mySocketId = socket.id ?? null;
+			if (requestedRoomId) {
+				socket.emit('game:joinRoom', { roomId: requestedRoomId });
+			} else {
+				socket.emit('game:createAndJoin');
+			}
+		});
+
+		socket.on('game:joined', (payload: { roomId?: string }) => {
+			const roomId = typeof payload?.roomId === 'string' ? payload.roomId : '';
+			if (!roomId) return;
+			joinedRoomId = roomId;
+		});
+
+		socket.on('game:joinError', (payload: { message?: string }) => {
+			const message = payload?.message ?? 'Impossible de rejoindre cette partie.';
+			alert(message);
+			cleanup();
+			window.location.reload();
 		});
 
 		socket.on('game:state', (state: ServerGameState) => {
@@ -306,6 +330,7 @@ export function startGame() {
 
 		const quitButton = document.getElementById('quit-button');
 		quitButton?.addEventListener('click', () => {
+			socket.emit('game:leaveRoom');
 			cleanup();
 			window.location.reload();
 		});
