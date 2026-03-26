@@ -32,6 +32,8 @@ const ENEMY_MAX_SPEED_MULTIPLIER = 2.3;
 const DIFFICULTY_MAX_TIME_MS = 5 * 60_000;
 const DIFFICULTY_MAX_SCORE = 10_000;
 const EMPTY_ROOM_TTL_MS = 10 * 60_000;
+const GOBLIN_GIANT_SHOOT_COOLDOWN = 180; // 3 secondes à 60 FPS
+const GOBLIN_GIANT_LANCE_SPEED = 8;
 
 const ENEMY_TEMPLATES: EnemyTemplate[] = [
   {
@@ -78,8 +80,8 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
   {
     type: 'goblin_giant',
     weight: 20,
-    width: 83,
-    height: 126,
+    width: 83 * 2,
+    height: 126 * 2,
     minSpeed: 1.2,
     maxSpeed: 1.8,
     behavior: {
@@ -107,6 +109,7 @@ interface LanceData {
   width: number;
   height: number;
   speedX: number;
+  speedY?: number;
 }
 
 interface DifficultyState {
@@ -148,6 +151,7 @@ interface GameRoom {
   currentLanceSpeedX: number;
   hearts: HeartData[];
   nextHeartId: number;
+  goblinGiantCooldowns: Map<number, number>;
   enemyManager: EnemyManager;
   collisionManager: CollisionManager;
 }
@@ -257,6 +261,7 @@ function createRoom(now = Date.now()): GameRoom {
     currentLanceSpeedX: BASE_LANCE_SPEED_X,
     hearts: [],
     nextHeartId: 1,
+    goblinGiantCooldowns: new Map(),
     enemyManager,
     collisionManager: new CollisionManager(),
   };
@@ -505,6 +510,60 @@ setInterval(() => {
 
     const enemyStates = room.enemyManager.updateEnemies(bounds, now);
 
+    // Logique de tir pour les géants goblins
+    for (const enemy of enemyStates) {
+      if (enemy.type === 'goblin_giant') {
+        const cooldown = room.goblinGiantCooldowns.get(enemy.id) ?? 0;
+
+        if (cooldown <= 0) {
+          // Trouver un joueur vivant à cibler
+          const alivePlayers = [...room.players.values()].filter(p => p.lives > 0);
+          if (alivePlayers.length > 0) {
+            const targetPlayer = alivePlayers[0]!;
+
+            // Position de départ de la lance (centre du géant goblin)
+            const lanceX = enemy.x;
+            const lanceY = enemy.y + enemy.height * 0.5;
+
+            // Position cible (centre du joueur)
+            const targetX = targetPlayer.x + targetPlayer.width * 0.5;
+            const targetY = targetPlayer.y + targetPlayer.height * 0.5;
+
+            // Calculer la direction
+            const dx = targetX - lanceX;
+            const dy = targetY - lanceY;
+            const distance = Math.hypot(dx, dy);
+
+            if (distance > 0) {
+              const speedX = (dx / distance) * GOBLIN_GIANT_LANCE_SPEED;
+              const speedY = (dy / distance) * GOBLIN_GIANT_LANCE_SPEED;
+
+              room.lances.push({
+                x: lanceX,
+                y: lanceY - LANCE_HEIGHT / 2,
+                width: LANCE_WIDTH,
+                height: LANCE_HEIGHT,
+                speedX,
+                speedY,
+              });
+            }
+
+            room.goblinGiantCooldowns.set(enemy.id, GOBLIN_GIANT_SHOOT_COOLDOWN);
+          }
+        } else {
+          room.goblinGiantCooldowns.set(enemy.id, cooldown - 1);
+        }
+      }
+    }
+
+    // Nettoyer les cooldowns des ennemis qui n'existent plus
+    const activeEnemyIds = new Set(enemyStates.map(e => e.id));
+    for (const [enemyId] of room.goblinGiantCooldowns) {
+      if (!activeEnemyIds.has(enemyId)) {
+        room.goblinGiantCooldowns.delete(enemyId);
+      }
+    }
+
     if (Math.random() < HEART_SPAWN_CHANCE_PER_TICK) {
       const x = bounds.width - Math.random() * (bounds.width * 0.25);
       const y = Math.random() * Math.max(0, bounds.height - HEART_SIZE);
@@ -544,8 +603,16 @@ setInterval(() => {
 
     for (const lance of room.lances) {
       lance.x += lance.speedX;
+      if (lance.speedY !== undefined) {
+        lance.y += lance.speedY;
+      }
     }
-    room.lances = room.lances.filter((lance) => lance.x + lance.width > 0);
+    room.lances = room.lances.filter((lance) => (
+      lance.x + lance.width > 0 &&
+      lance.x < bounds.width &&
+      lance.y + lance.height > 0 &&
+      lance.y < bounds.height
+    ));
 
     for (const heart of room.hearts) {
       heart.x += room.currentLanceSpeedX;
