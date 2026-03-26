@@ -10,8 +10,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "vite --host 0.0.0.0 --port 8000",
-    "full:start": "podman machine start >/dev/null 2>&1 || true; (podman compose up --detach mongo >/dev/null 2>&1 || podman compose up -d mongo >/dev/null 2>&1 || podman-compose up -d mongo) && (MONGO_URI=${MONGO_URI:-mongodb://127.0.0.1:27017/bug_of_thrones} npm run server & npm run start)",
-    "podman:stop": "podman compose down >/dev/null 2>&1 || podman-compose down",
+    "full:start": "npm run server & npm run start",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "server": "tsx src/server/index.ts",
@@ -19,11 +18,12 @@
     "test:watch": "node --import tsx --test --watch"
   },
   "dependencies": {
-    "mongodb": "^7.1.1",
+    "better-sqlite3": "^12.8.0",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^25.5.0",
     "prettier": "^3.8.1",
     "tsx": "^4.21.0",

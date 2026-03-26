@@ -5,7 +5,7 @@ import { FireballManager } from './FireballManager';
 import { EnemyManager, type EnemyTemplate } from './EnemyManager';
 import { CollisionManager } from './CollisionManager';
 import { ScreenManager } from './ScreenManager';
-import { connectMongo, getTopScores, saveScore } from './mongo';
+import { connectDb, getTopScores, saveScore } from './db';
 
 const PORT = Number(process.env.PORT ?? 3001);
 
@@ -311,14 +311,16 @@ function savePlayerScore(roomId: string, player: PlayerData): void {
   if (player.scoreSaved) return;
   player.scoreSaved = true;
 
-  void saveScore({
-    username: player.username,
-    score: player.score,
-    roomId,
-  }).catch((error) => {
+  try {
+    saveScore({
+      username: player.username,
+      score: player.score,
+      roomId,
+    });
+  } catch (error) {
     player.scoreSaved = false;
-    console.error(`[mongo] unable to save score for ${player.username}`, error);
-  });
+    console.error(`[db] unable to save score for ${player.username}`, error);
+  }
 }
 
 function leaveCurrentRoom(io: Server, socket: Socket): void {
@@ -387,12 +389,12 @@ io.on('connection', (socket) => {
     publishLobbyRooms(io, socket);
   });
 
-  socket.on('leaderboard:list', async () => {
+  socket.on('leaderboard:list', () => {
     try {
-      const topScores = await getTopScores(10);
+      const topScores = getTopScores(10);
       socket.emit('leaderboard:top', topScores);
     } catch (error) {
-      console.error('[mongo] unable to fetch leaderboard', error);
+      console.error('[db] unable to fetch leaderboard', error);
       socket.emit('leaderboard:top', []);
     }
   });
@@ -730,11 +732,11 @@ setInterval(() => {
   }
 }, 1000 / 60);
 
-async function bootstrap(): Promise<void> {
+function bootstrap(): void {
   try {
-    await connectMongo();
+    connectDb();
   } catch (error) {
-    console.error('[mongo] unable to connect, server startup aborted.', error);
+    console.error('[db] unable to open SQLite database, server startup aborted.', error);
     process.exit(1);
   }
 
@@ -743,4 +745,4 @@ async function bootstrap(): Promise<void> {
   });
 }
 
-void bootstrap();
+bootstrap();
