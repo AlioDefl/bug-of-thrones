@@ -7,6 +7,7 @@ import { io } from 'socket.io-client';
 import playerImgSrc from './img/sprite/dragon.png';
 import fireballImgSrc from './img/sprite/fireball.png';
 import enemyImgSrc from './img/sprite/heros.png';
+import goblinGiantImgSrc from './img/sprite/geant_goblin.png';
 import lanceImgSrc from './img/lance.png';
 import heartImgSrc from './img/coeur.png';
 import montagneImgSrc from './img/background/montagne.png';
@@ -81,6 +82,7 @@ export function startGame(options: StartGameOptions = {}) {
 
 	const playerImage = new Image();
 	const enemyImage = new Image();
+	const goblinGiantImage = new Image();
 	const fireballImage = new Image();
 	const lanceImage = new Image();
 	const heartImage = new Image();
@@ -91,6 +93,7 @@ export function startGame(options: StartGameOptions = {}) {
 
 	playerImage.src = playerImgSrc;
 	enemyImage.src = enemyImgSrc;
+	goblinGiantImage.src = goblinGiantImgSrc;
 	fireballImage.src = fireballImgSrc;
 	lanceImage.src = lanceImgSrc;
 	heartImage.src = heartImgSrc;
@@ -260,8 +263,9 @@ export function startGame(options: StartGameOptions = {}) {
 			}
 
 			for (const enemy of serverGameState.enemies) {
+				const enemyImg = enemy.type === 'goblin_giant' ? goblinGiantImage : enemyImage;
 				context.drawImage(
-					enemyImage,
+					enemyImg,
 					Math.round(enemy.x * scaleX), Math.round(enemy.y * scaleY),
 					Math.round(enemy.width * scaleX), Math.round(enemy.height * scaleY),
 				);

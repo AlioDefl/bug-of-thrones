@@ -75,6 +75,19 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
       },
     },
   },
+  {
+    type: 'goblin_giant',
+    weight: 5,
+    width: Math.round(SPRITE_HEIGHT * 1.5),
+    height: Math.round(SPRITE_HEIGHT * 1.5),
+    minSpeed: 1.2,
+    maxSpeed: 1.8,
+    behavior: {
+      update(mob, context) {
+        mob.x -= mob.speed * context.speedMultiplier * context.deltaFrames;
+      },
+    },
+  },
 ];
 
 interface HeartData {
