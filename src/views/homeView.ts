@@ -2,6 +2,7 @@ import { showView } from '../utils/viewManager.ts';
 import { mountGameView } from './gameView.ts';
 import { hasSession } from '../utils/session.ts';
 import { mountLoginView } from './loginView.ts';
+import { mountLeaderboardView } from './leaderboardView.ts';
 import { io } from 'socket.io-client';
 
 interface LobbyRoomSummary {
@@ -29,24 +30,6 @@ export function mountHomeView() {
 
 	const homeView = document.getElementById('home-view');
 	if (!homeView) return;
-
-	homeView.innerHTML = `
-	    <div class="home-container">
-	      <div class="home-window">
-
-	        <h1 class="game-title">Bug of Thrones</h1>
-
-	        <div class="home-buttons">
-	          <button id="create-room-button">Créer une partie</button>
-	          <button id="refresh-rooms-button">Actualiser</button>
-	          <button id="leaderboard-button">Leaderboard</button>
-	          <button id="credits-button">Crédits</button>
-	        </div>
-			<div id="rooms-list" class="rooms-list"></div>
-
-	      </div>
-	    </div>
-	  `;
 
 	const launchGame = (roomId?: string) => {
 		if (!hasSession()) {
@@ -91,16 +74,29 @@ export function mountHomeView() {
 	};
 
 	const createRoomButton = document.getElementById('create-room-button');
-	createRoomButton?.addEventListener('click', () => {
-		lobbySocket?.emit('lobby:create');
-	});
+	if (createRoomButton instanceof HTMLButtonElement) {
+		createRoomButton.onclick = () => {
+			launchGame();
+		};
+	}
 
 	const refreshRoomsButton = document.getElementById('refresh-rooms-button');
-	refreshRoomsButton?.addEventListener('click', () => {
-		lobbySocket?.emit('lobby:list');
-	});
+	if (refreshRoomsButton instanceof HTMLButtonElement) {
+		refreshRoomsButton.onclick = () => {
+			lobbySocket?.emit('lobby:list');
+		};
+	}
 
-	roomsList.addEventListener('click', (event) => {
+	const leaderboardButton = document.getElementById('leaderboard-button');
+	if (leaderboardButton instanceof HTMLButtonElement) {
+		leaderboardButton.onclick = () => {
+			disconnectLobbySocket();
+			showView('leaderboard-view');
+			mountLeaderboardView();
+		};
+	}
+
+	roomsList.onclick = (event) => {
 		const target = event.target as HTMLElement | null;
 		const joinButton = target?.closest<HTMLButtonElement>('.join-room-button');
 		if (!joinButton) return;
@@ -108,7 +104,7 @@ export function mountHomeView() {
 		const roomId = joinButton.dataset.roomId;
 		if (!roomId) return;
 		launchGame(roomId);
-	});
+	};
 
 	disconnectLobbySocket();
 	lobbySocket = io(socketServerUrl);
@@ -119,6 +115,10 @@ export function mountHomeView() {
 
 	lobbySocket.on('lobby:rooms', (rooms: LobbyRoomSummary[]) => {
 		renderRooms(rooms);
+	});
+
+	lobbySocket.on('connect_error', () => {
+		roomsList.innerHTML = `<p class="rooms-empty">Connexion serveur impossible.</p>`;
 	});
 
 	lobbySocket.on('lobby:created', (payload: { roomId?: string }) => {

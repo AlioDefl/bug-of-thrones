@@ -5,6 +5,7 @@ import { FireballManager } from './FireballManager';
 import { EnemyManager, type EnemyTemplate } from './EnemyManager';
 import { CollisionManager } from './CollisionManager';
 import { ScreenManager } from './ScreenManager';
+import { connectMongo, getTopScores, saveScore } from './mongo';
 
 const PORT = Number(process.env.PORT ?? 3001);
 
@@ -21,7 +22,8 @@ const BASE_LANCE_SPEED_X = -5;
 const MAX_LANCE_SPEED_X = -12;
 const LANCE_HEIGHT = Math.round(SPRITE_HEIGHT * 0.5);
 const LANCE_WIDTH = Math.round(LANCE_HEIGHT * 3);
-const KILL_POINTS = 100;
+const KILL_POINTS = 25;
+const SURVIVAL_SCORE_INTERVAL_MS = 1000;
 const ENEMY_BASE_SPAWN_MIN_MS = 1900;
 const ENEMY_BASE_SPAWN_MAX_MS = 2800;
 const ENEMY_MIN_SPAWN_MIN_MS = 550;
@@ -102,6 +104,7 @@ interface DifficultyState {
 
 interface PlayerData {
   id: string;
+  username: string;
   x: number;
   y: number;
   width: number;
@@ -114,12 +117,15 @@ interface PlayerData {
   movementManager: MovementManager;
   fireballManager: FireballManager;
   score: number;
+  survivalMsRemainder: number;
+  scoreSaved: boolean;
 }
 
 interface GameRoom {
   id: string;
   createdAt: number;
   startedAt: number;
+  lastTickAt: number;
   players: Map<string, PlayerData>;
   lances: LanceData[];
   lanceCooldown: number;
@@ -139,6 +145,11 @@ interface LobbyRoomSummary {
 
 interface JoinRoomPayload {
   roomId: string;
+  username?: string;
+}
+
+interface CreateAndJoinPayload {
+  username?: string;
 }
 
 const HEART_SPAWN_CHANCE_PER_TICK = 0.0001;
@@ -156,6 +167,12 @@ screenManager.setSize(WORLD_WIDTH, WORLD_HEIGHT);
 const rooms = new Map<string, GameRoom>();
 const socketToRoomId = new Map<string, string>();
 let nextRoomId = 1;
+
+function sanitizeUsername(value: unknown, socketId: string): string {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (raw) return raw.slice(0, 32);
+  return `player-${socketId.slice(0, 6)}`;
+}
 
 function clamp(value: number, min: number, max: number): number {
   if (value < min) return min;
@@ -217,6 +234,7 @@ function createRoom(now = Date.now()): GameRoom {
     id: createRoomId(),
     createdAt: now,
     startedAt: now,
+    lastTickAt: now,
     players: new Map(),
     lances: [],
     lanceCooldown: BASE_LANCE_RATE,
@@ -229,13 +247,14 @@ function createRoom(now = Date.now()): GameRoom {
   };
 }
 
-function createPlayer(socketId: string, spawn: { x: number; y: number }): PlayerData {
+function createPlayer(socketId: string, username: string, spawn: { x: number; y: number }): PlayerData {
   const movementManager = new MovementManager();
   const fireballManager = new FireballManager();
   fireballManager.setConfig(FIRE_RATE, FIREBALL_SIZE);
 
   return {
     id: socketId,
+    username,
     x: spawn.x,
     y: spawn.y,
     width: PLAYER_WIDTH,
@@ -248,6 +267,8 @@ function createPlayer(socketId: string, spawn: { x: number; y: number }): Player
     movementManager,
     fireballManager,
     score: 0,
+    survivalMsRemainder: 0,
+    scoreSaved: false,
   };
 }
 
@@ -266,6 +287,20 @@ function publishLobbyRooms(io: Server, target?: Socket): void {
   io.emit('lobby:rooms', roomsList);
 }
 
+function savePlayerScore(roomId: string, player: PlayerData): void {
+  if (player.scoreSaved) return;
+  player.scoreSaved = true;
+
+  void saveScore({
+    username: player.username,
+    score: player.score,
+    roomId,
+  }).catch((error) => {
+    player.scoreSaved = false;
+    console.error(`[mongo] unable to save score for ${player.username}`, error);
+  });
+}
+
 function leaveCurrentRoom(io: Server, socket: Socket): void {
   const roomId = socketToRoomId.get(socket.id);
   if (!roomId) return;
@@ -279,6 +314,11 @@ function leaveCurrentRoom(io: Server, socket: Socket): void {
     return;
   }
 
+  const player = room.players.get(socket.id);
+  if (player) {
+    savePlayerScore(room.id, player);
+  }
+
   room.players.delete(socket.id);
   io.to(room.id).emit('player_left', { id: socket.id });
 
@@ -289,7 +329,7 @@ function leaveCurrentRoom(io: Server, socket: Socket): void {
   publishLobbyRooms(io);
 }
 
-function joinRoom(io: Server, socket: Socket, roomId: string): boolean {
+function joinRoom(io: Server, socket: Socket, roomId: string, username: string): boolean {
   const room = rooms.get(roomId);
   if (!room) return false;
 
@@ -298,7 +338,7 @@ function joinRoom(io: Server, socket: Socket, roomId: string): boolean {
   socket.join(room.id);
   const spawnIndex = room.players.size % SPAWN_POSITIONS.length;
   const spawn = SPAWN_POSITIONS[spawnIndex]!;
-  const player = createPlayer(socket.id, spawn);
+  const player = createPlayer(socket.id, username, spawn);
 
   room.players.set(socket.id, player);
   socketToRoomId.set(socket.id, room.id);
@@ -327,6 +367,16 @@ io.on('connection', (socket) => {
     publishLobbyRooms(io, socket);
   });
 
+  socket.on('leaderboard:list', async () => {
+    try {
+      const topScores = await getTopScores(10);
+      socket.emit('leaderboard:top', topScores);
+    } catch (error) {
+      console.error('[mongo] unable to fetch leaderboard', error);
+      socket.emit('leaderboard:top', []);
+    }
+  });
+
   socket.on('lobby:create', () => {
     const room = createRoom();
     rooms.set(room.id, room);
@@ -334,20 +384,22 @@ io.on('connection', (socket) => {
     publishLobbyRooms(io);
   });
 
-  socket.on('game:createAndJoin', () => {
+  socket.on('game:createAndJoin', (payload?: CreateAndJoinPayload) => {
+    const username = sanitizeUsername(payload?.username, socket.id);
     const room = createRoom();
     rooms.set(room.id, room);
-    joinRoom(io, socket, room.id);
+    joinRoom(io, socket, room.id, username);
   });
 
   socket.on('game:joinRoom', (payload: JoinRoomPayload) => {
     const roomId = typeof payload?.roomId === 'string' ? payload.roomId : '';
+    const username = sanitizeUsername(payload?.username, socket.id);
     if (!roomId) {
       socket.emit('game:joinError', { message: 'Identifiant de partie invalide.' });
       return;
     }
 
-    const joined = joinRoom(io, socket, roomId);
+    const joined = joinRoom(io, socket, roomId, username);
     if (!joined) {
       socket.emit('game:joinError', { message: 'Partie introuvable ou déjà terminée.' });
     }
@@ -419,6 +471,8 @@ setInterval(() => {
 
     const totalScore = [...room.players.values()].reduce((sum, player) => sum + player.score, 0);
     const elapsedMs = now - room.startedAt;
+    const deltaMs = Math.max(0, now - room.lastTickAt);
+    room.lastTickAt = now;
     const difficulty = computeDifficulty(elapsedMs, totalScore);
 
     room.enemyManager.setDynamicDifficulty({
@@ -495,6 +549,15 @@ setInterval(() => {
     const playerStates: Record<string, object> = {};
 
     for (const [playerId, player] of room.players) {
+      if (player.lives > 0) {
+        player.survivalMsRemainder += deltaMs;
+        if (player.survivalMsRemainder >= SURVIVAL_SCORE_INTERVAL_MS) {
+          const survivalPoints = Math.floor(player.survivalMsRemainder / SURVIVAL_SCORE_INTERVAL_MS);
+          player.score += survivalPoints;
+          player.survivalMsRemainder %= SURVIVAL_SCORE_INTERVAL_MS;
+        }
+      }
+
       if (player.invincible) {
         player.invincibleTimer -= 1;
         if (player.invincibleTimer <= 0) player.invincible = false;
@@ -549,6 +612,9 @@ setInterval(() => {
         player.lives -= 1;
         player.invincible = true;
         player.invincibleTimer = 120;
+        if (player.lives <= 0) {
+          savePlayerScore(room.id, player);
+        }
       }
 
       playerStates[playerId] = {
@@ -582,6 +648,17 @@ setInterval(() => {
   }
 }, 1000 / 60);
 
-httpServer.listen(PORT, () => {
-  console.log(`[socket] server listening on http://localhost:${PORT}`);
-});
+async function bootstrap(): Promise<void> {
+  try {
+    await connectMongo();
+  } catch (error) {
+    console.error('[mongo] unable to connect, server startup aborted.', error);
+    process.exit(1);
+  }
+
+  httpServer.listen(PORT, () => {
+    console.log(`[socket] server listening on http://localhost:${PORT}`);
+  });
+}
+
+void bootstrap();

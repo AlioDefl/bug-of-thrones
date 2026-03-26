@@ -1,6 +1,7 @@
 import { ParallaxLayer } from '../Sprite/parallaxLayer';
 import type { FireballState } from '../server/FireballManager';
 import type { EnemyState } from '../server/EnemyManager';
+import { getSessionToken } from '../utils/session.ts';
 import { io } from 'socket.io-client';
 
 import playerImgSrc from './img/sprite/dragon.png';
@@ -24,6 +25,7 @@ interface ServerPlayerState {
 	width: number;
 	height: number;
 	lives: number;
+	score: number;
 	invincible: boolean;
 	fireballs: FireballState[];
 }
@@ -41,7 +43,16 @@ interface StartGameOptions {
 
 export function startGame(options: StartGameOptions = {}) {
 	const requestedRoomId = options.roomId ?? '';
+	const username = getSessionToken().trim();
 	const socketServerUrl = `${window.location.protocol}//${window.location.hostname}:3001`;
+	const gameView = document.getElementById('game-view');
+	if (gameView) {
+		gameView.classList.remove('hidden');
+	}
+	const pauseMenu = document.getElementById('pause-menu');
+	pauseMenu?.classList.add('hidden');
+	const gameoverMenu = document.getElementById('gameover-menu');
+	gameoverMenu?.classList.add('hidden');
 	const canvas = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
 	const context = canvas.getContext('2d')!;
 
@@ -62,6 +73,8 @@ export function startGame(options: StartGameOptions = {}) {
 	let updateIntervalId: number | null = null;
 	let renderFrameId: number | null = null;
 	let pendingAction: 'retry' | 'mainmenu' | null = null;
+	let joinTimeoutId: number | null = null;
+	let connectionIssueHandled = false;
 
 	let mouseX = 0;
 	let mouseY = 0;
@@ -121,6 +134,11 @@ export function startGame(options: StartGameOptions = {}) {
 
 	function update() {
 		if (gameOver || isPaused) return;
+
+		for (const layer of layers) {
+			layer.update();
+		}
+
 		if (joinedRoomId === null) return;
 
 		if (mySocketId === null) mySocketId = socket.id ?? null;
@@ -151,10 +169,6 @@ export function startGame(options: StartGameOptions = {}) {
 			mouseX: mouseX / scaleX,
 			mouseY: mouseY / scaleY,
 		});
-
-		for (const layer of layers) {
-			layer.update();
-		}
 
 		if (serverGameState && mySocketId) {
 			const myState = serverGameState.players[mySocketId];
@@ -192,7 +206,11 @@ export function startGame(options: StartGameOptions = {}) {
 		if (serverGameState !== null && mySocketId !== null) {
 			const myState = serverGameState.players[mySocketId];
 			const lives = myState?.lives ?? 0;
-			context.fillText('Vies: ' + '❤️'.repeat(Math.max(0, lives)), 10, 30);
+			const score = myState?.score ?? 0;
+			const scoreText = `Score: ${score}`;
+			context.fillText(scoreText, 10, 30);
+			const scoreWidth = context.measureText(scoreText).width;
+			context.fillText('Vies: ' + '❤️'.repeat(Math.max(0, lives)), 10 + scoreWidth + 24, 30);
 
 			let yOffset = 60;
 			let playerNum = 2;
@@ -285,6 +303,10 @@ export function startGame(options: StartGameOptions = {}) {
 	}
 
 	function cleanup() {
+		if (joinTimeoutId !== null) {
+			clearTimeout(joinTimeoutId);
+			joinTimeoutId = null;
+		}
 		if (updateIntervalId !== null) {
 			clearInterval(updateIntervalId);
 			updateIntervalId = null;
@@ -309,13 +331,30 @@ export function startGame(options: StartGameOptions = {}) {
 		}
 	}
 
+	function handleConnectionIssue(message: string) {
+		if (connectionIssueHandled) return;
+		connectionIssueHandled = true;
+		alert(message);
+		cleanup();
+		window.location.reload();
+	}
+
 	function init() {
 		socket.on('connect', () => {
 			mySocketId = socket.id ?? null;
+			if (joinTimeoutId !== null) {
+				clearTimeout(joinTimeoutId);
+			}
+			joinTimeoutId = window.setTimeout(() => {
+				if (joinedRoomId === null) {
+					handleConnectionIssue('Le serveur de jeu ne répond pas.');
+				}
+			}, 5000);
+
 			if (requestedRoomId) {
-				socket.emit('game:joinRoom', { roomId: requestedRoomId });
+				socket.emit('game:joinRoom', { roomId: requestedRoomId, username });
 			} else {
-				socket.emit('game:createAndJoin');
+				socket.emit('game:createAndJoin', { username });
 			}
 		});
 
@@ -323,13 +362,19 @@ export function startGame(options: StartGameOptions = {}) {
 			const roomId = typeof payload?.roomId === 'string' ? payload.roomId : '';
 			if (!roomId) return;
 			joinedRoomId = roomId;
+			if (joinTimeoutId !== null) {
+				clearTimeout(joinTimeoutId);
+				joinTimeoutId = null;
+			}
 		});
 
 		socket.on('game:joinError', (payload: { message?: string }) => {
 			const message = payload?.message ?? 'Impossible de rejoindre cette partie.';
-			alert(message);
-			cleanup();
-			window.location.reload();
+			handleConnectionIssue(message);
+		});
+
+		socket.on('connect_error', () => {
+			handleConnectionIssue('Connexion au serveur de jeu impossible (port 3001).');
 		});
 
 		socket.on('game:state', (state: ServerGameState) => {
@@ -337,41 +382,49 @@ export function startGame(options: StartGameOptions = {}) {
 		});
 
 		const resumeButton = document.getElementById('resume-button');
-		resumeButton?.addEventListener('click', () => {
-			isPaused = false;
-			togglePauseMenu();
-		});
+		if (resumeButton instanceof HTMLButtonElement) {
+			resumeButton.onclick = () => {
+				isPaused = false;
+				togglePauseMenu();
+			};
+		}
 
 		const quitButton = document.getElementById('quit-button');
-		quitButton?.addEventListener('click', () => {
-			socket.emit('game:leaveRoom');
-			cleanup();
-			window.location.reload();
-		});
+		if (quitButton instanceof HTMLButtonElement) {
+			quitButton.onclick = () => {
+				socket.emit('game:leaveRoom');
+				cleanup();
+				window.location.reload();
+			};
+		}
 
 		const retryButton = document.getElementById('retry-button');
-		retryButton?.addEventListener('click', () => {
-			pendingAction = 'retry';
-			cleanup();
-			socket.emit('game:leaveRoom');
-			socket.disconnect();
-			setTimeout(() => {
-				if (pendingAction === 'retry') {
-					pendingAction = null;
-					startGame();
-				}
-			}, 500);
-		});
+		if (retryButton instanceof HTMLButtonElement) {
+			retryButton.onclick = () => {
+				pendingAction = 'retry';
+				cleanup();
+				socket.emit('game:leaveRoom');
+				socket.disconnect();
+				setTimeout(() => {
+					if (pendingAction === 'retry') {
+						pendingAction = null;
+						startGame();
+					}
+				}, 500);
+			};
+		}
 
 		const mainmenuButton = document.getElementById('mainmenu-button');
-		mainmenuButton?.addEventListener('click', () => {
-			cleanup();
-			socket.emit('game:leaveRoom');
-			socket.disconnect();
-			setTimeout(() => {
-				window.location.reload();
-			}, 100);
-		});
+		if (mainmenuButton instanceof HTMLButtonElement) {
+			mainmenuButton.onclick = () => {
+				cleanup();
+				socket.emit('game:leaveRoom');
+				socket.disconnect();
+				setTimeout(() => {
+					window.location.reload();
+				}, 100);
+			};
+		}
 
 		socket.on('disconnect', () => {
 			if (pendingAction === 'retry') {
@@ -391,8 +444,12 @@ export function startGame(options: StartGameOptions = {}) {
 
 		updateIntervalId = window.setInterval(update, 1000 / 60);
 		renderFrameId = requestAnimationFrame(render);
-		if(!modeShootAuto)canvas.addEventListener('click', handleCLick);
+		if (!modeShootAuto) canvas.addEventListener('click', handleCLick);
 	}
 
-	playerImage.addEventListener('load', init);
+	if (playerImage.complete) {
+		init();
+	} else {
+		playerImage.addEventListener('load', init, { once: true });
+	}
 }

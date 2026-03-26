@@ -14,6 +14,10 @@ Dans un second terminal :
 ```bash
 npm run start -- --host 0.0.0.0 --port 8000
 ```
+ou
+```bash
+npm run full:start
+```
 
 Application : `http://localhost:8000`
 

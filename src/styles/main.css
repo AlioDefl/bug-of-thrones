@@ -200,6 +200,54 @@ main {
     font-size: 14px;
 }
 
+.leaderboard-window {
+    width: min(720px, 92vw);
+}
+
+.leaderboard-content {
+    margin-top: 16px;
+}
+
+.leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.leaderboard-table th,
+.leaderboard-table td {
+    border: 1px solid #6a5a38;
+    padding: 8px 10px;
+    text-align: left;
+    background: rgba(20, 20, 20, 0.8);
+}
+
+.leaderboard-table th {
+    color: #d4af37;
+    font-weight: 700;
+}
+
+.leaderboard-actions {
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+
+.leaderboard-actions button {
+    padding: 10px 14px;
+    font-size: 14px;
+    border-radius: 6px;
+    border: 1px solid #888;
+    background: #222;
+    color: white;
+    cursor: pointer;
+}
+
+.leaderboard-actions button:hover {
+    background: #333;
+}
+
 #gameover-menu {
     position: absolute;
     inset: 0;
