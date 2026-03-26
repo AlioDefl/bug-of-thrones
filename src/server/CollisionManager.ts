@@ -1,5 +1,5 @@
 import type { FireballState } from './FireballManager';
-import type { EnemyState } from './EnemyManager';
+import type { EnemyState, EnemyManager } from './EnemyManager';
 import type { PlayerMovementState } from './MovementManager';
 
 interface Hitbox {
@@ -47,7 +47,8 @@ export class CollisionManager {
     fireballs: ReadonlyArray<FireballState>,
     enemies: ReadonlyArray<EnemyState>,
     lances: ReadonlyArray<LanceState>,
-    hearts: ReadonlyArray<HeartState>
+    hearts: ReadonlyArray<HeartState>,
+    enemyManager?: EnemyManager
   ): CollisionResult {
     const removedFireballIds: number[] = [];
     const removedEnemyIds: number[] = [];
@@ -57,7 +58,7 @@ export class CollisionManager {
 
     const fireballIdsRemoved = new Set<number>();
 
-    // Collision fireball <-> enemy
+    // Collision fireball <-> enemy (retire 1 HP par fireball)
     for (const fireball of fireballs) {
       if (fireballIdsRemoved.has(fireball.id)) continue;
 
@@ -70,8 +71,17 @@ export class CollisionManager {
 
         if (this.aabbCollision(fbHitbox, enHitbox)) {
           removedFireballIds.push(fireball.id);
-          removedEnemyIds.push(enemy.id);
           fireballIdsRemoved.add(fireball.id);
+
+          // Retirer 1 HP à l'ennemi, le tuer si HP <= 0
+          if (enemyManager) {
+            const isDead = enemyManager.damageEnemy(enemy.id, 1);
+            if (isDead) {
+              removedEnemyIds.push(enemy.id);
+            }
+          } else {
+            removedEnemyIds.push(enemy.id);
+          }
           break;
         }
       }

@@ -8,6 +8,8 @@ export interface MobState {
   width: number;
   height: number;
   speed: number;
+  hp: number;
+  maxHp: number;
 }
 
 export interface MobBehaviorContext {
@@ -33,5 +35,6 @@ export interface MobTemplate {
   height: number;
   minSpeed: number;
   maxSpeed: number;
+  hp: number;
   behavior: MobBehavior;
 }

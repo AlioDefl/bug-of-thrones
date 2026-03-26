@@ -61,7 +61,8 @@ export class ServerMovementRuntime {
       this.fireballManager.getFireballs(),
       this.enemyManager.getEnemies(),
       lances,
-      []
+      [],
+      this.enemyManager
     );
   }
 }

@@ -41,6 +41,7 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
     weight: 55,
     width: SPRITE_HEIGHT,
     height: SPRITE_HEIGHT,
+    hp: 4,
     minSpeed: 2,
     maxSpeed: 3.2,
     behavior: {
@@ -54,6 +55,7 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
     weight: 30,
     width: Math.round(SPRITE_HEIGHT * 0.78),
     height: Math.round(SPRITE_HEIGHT * 0.78),
+    hp: 2,
     minSpeed: 3.4,
     maxSpeed: 5,
     behavior: {
@@ -67,6 +69,7 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
     weight: 15,
     width: Math.round(SPRITE_HEIGHT * 1.2),
     height: Math.round(SPRITE_HEIGHT * 1.2),
+    hp: 5,
     minSpeed: 1.8,
     maxSpeed: 2.8,
     behavior: {
@@ -82,6 +85,7 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
     weight: 20,
     width: 83 * 2,
     height: 126 * 2,
+    hp: 6,
     minSpeed: 1.2,
     maxSpeed: 1.8,
     behavior: {
@@ -670,7 +674,8 @@ setInterval(() => {
           y: heart.y,
           width: heart.width,
           height: heart.height,
-        }))
+        })),
+        room.enemyManager
       );
 
       if (result.removedFireballIds.length > 0) {

@@ -264,11 +264,34 @@ export function startGame(options: StartGameOptions = {}) {
 
 			for (const enemy of serverGameState.enemies) {
 				const enemyImg = enemy.type === 'goblin_giant' ? goblinGiantImage : enemyImage;
-				context.drawImage(
-					enemyImg,
-					Math.round(enemy.x * scaleX), Math.round(enemy.y * scaleY),
-					Math.round(enemy.width * scaleX), Math.round(enemy.height * scaleY),
-				);
+				const ex = Math.round(enemy.x * scaleX);
+				const ey = Math.round(enemy.y * scaleY);
+				const ew = Math.round(enemy.width * scaleX);
+				const eh = Math.round(enemy.height * scaleY);
+
+				// Miroir horizontal pour que l'ennemi regarde vers la gauche
+				context.save();
+				context.translate(ex + ew / 2, ey + eh / 2);
+				context.scale(-1, 1);
+				context.drawImage(enemyImg, -ew / 2, -eh / 2, ew, eh);
+				context.restore();
+
+				// Barre de vie (affichée seulement si l'ennemi a perdu des HP)
+				if (enemy.hp < enemy.maxHp) {
+					const barWidth = ew * 0.8;
+					const barHeight = 6;
+					const barX = ex + (ew - barWidth) / 2;
+					const barY = ey - barHeight - 4;
+					const hpRatio = Math.max(0, enemy.hp / enemy.maxHp);
+
+					context.fillStyle = 'rgba(0, 0, 0, 0.5)';
+					context.fillRect(barX, barY, barWidth, barHeight);
+
+					const r = Math.round(255 * (1 - hpRatio));
+					const g = Math.round(255 * hpRatio);
+					context.fillStyle = `rgb(${r}, ${g}, 0)`;
+					context.fillRect(barX, barY, barWidth * hpRatio, barHeight);
+				}
 			}
 
 			for (const lance of serverGameState.lances) {

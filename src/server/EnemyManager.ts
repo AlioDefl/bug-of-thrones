@@ -30,6 +30,7 @@ export class EnemyManager {
     weight: 1,
     width: 50,
     height: 50,
+    hp: 3,
     minSpeed: DEFAULT_ENEMY_SPEED_MIN,
     maxSpeed: DEFAULT_ENEMY_SPEED_MAX,
     behavior: DEFAULT_BEHAVIOR,
@@ -56,6 +57,7 @@ export class EnemyManager {
         weight: 1,
         width: safeEnemyWidth,
         height: safeEnemyHeight,
+        hp: 3,
         minSpeed: DEFAULT_ENEMY_SPEED_MIN,
         maxSpeed: DEFAULT_ENEMY_SPEED_MAX,
         behavior: DEFAULT_BEHAVIOR,
@@ -161,7 +163,16 @@ export class EnemyManager {
       width: enemy.width,
       height: enemy.height,
       speed: enemy.speed,
+      hp: enemy.hp,
+      maxHp: enemy.maxHp,
     }));
+  }
+
+  damageEnemy(id: number, damage: number): boolean {
+    const enemy = this.enemies.find((e) => e.id === id);
+    if (!enemy) return false;
+    enemy.hp -= damage;
+    return enemy.hp <= 0;
   }
 
   private spawnEnemy(bounds: ScreenBounds): void {
@@ -177,6 +188,8 @@ export class EnemyManager {
       width: template.width,
       height: template.height,
       speed: this.randomBetween(template.minSpeed, template.maxSpeed),
+      hp: template.hp,
+      maxHp: template.hp,
       baseY,
       ageMs: 0,
     });
