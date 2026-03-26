@@ -64,7 +64,7 @@ export function startGame(options: StartGameOptions = {}) {
 	const scaleY = canvas.height / WORLD_HEIGHT;
 
 	const keys: Record<string, boolean> = {};
-	const socket = io(socketServerUrl);
+	const socket = io(socketServerUrl, { autoConnect: false });
 
 	let mySocketId: string | null = null;
 	let joinedRoomId: string | null = null;
@@ -449,11 +449,14 @@ export function startGame(options: StartGameOptions = {}) {
 		updateIntervalId = window.setInterval(update, 1000 / 60);
 		renderFrameId = requestAnimationFrame(render);
 		if (!modeShootAuto) canvas.addEventListener('click', handleCLick);
+
+		socket.connect();
 	}
 
 	if (playerImage.complete) {
 		init();
 	} else {
 		playerImage.addEventListener('load', init, { once: true });
+		playerImage.addEventListener('error', init, { once: true });
 	}
 }
