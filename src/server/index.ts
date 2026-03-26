@@ -77,14 +77,16 @@ const ENEMY_TEMPLATES: EnemyTemplate[] = [
   },
   {
     type: 'goblin_giant',
-    weight: 5,
-    width: Math.round(SPRITE_HEIGHT * 1.5),
-    height: Math.round(SPRITE_HEIGHT * 1.5),
+    weight: 20,
+    width: 83,
+    height: 126,
     minSpeed: 1.2,
     maxSpeed: 1.8,
     behavior: {
       update(mob, context) {
         mob.x -= mob.speed * context.speedMultiplier * context.deltaFrames;
+        // Le géant goblin marche au sol
+        mob.y = context.bounds.height - mob.height;
       },
     },
   },
