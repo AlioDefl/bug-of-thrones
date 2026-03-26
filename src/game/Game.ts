@@ -9,6 +9,7 @@ import fireballImgSrc from './img/sprite/fireball.png';
 import enemyImgSrc from './img/sprite/heros.png';
 import goblinGiantImgSrc from './img/sprite/geant_goblin.png';
 import oiseauImgSrc from './img/sprite/oiseau.png';
+import pegaseImgSrc from './img/sprite/pegase.png';
 import lanceImgSrc from './img/lance.png';
 import heartImgSrc from './img/coeur.png';
 import montagneImgSrc from './img/background/montagne.png';
@@ -85,6 +86,7 @@ export function startGame(options: StartGameOptions = {}) {
 	const enemyImage = new Image();
 	const goblinGiantImage = new Image();
 	const oiseauImage = new Image();
+	const pegaseImage = new Image();
 	const fireballImage = new Image();
 	const lanceImage = new Image();
 	const heartImage = new Image();
@@ -97,6 +99,7 @@ export function startGame(options: StartGameOptions = {}) {
 	enemyImage.src = enemyImgSrc;
 	goblinGiantImage.src = goblinGiantImgSrc;
 	oiseauImage.src = oiseauImgSrc;
+	pegaseImage.src = pegaseImgSrc;
 	fireballImage.src = fireballImgSrc;
 	lanceImage.src = lanceImgSrc;
 	heartImage.src = heartImgSrc;
@@ -270,7 +273,9 @@ export function startGame(options: StartGameOptions = {}) {
 					? goblinGiantImage
 					: enemy.type === 'waver'
 						? oiseauImage
-						: enemyImage;
+						: enemy.type === 'grunt'
+							? pegaseImage
+							: enemyImage;
 				const ex = Math.round(enemy.x * scaleX);
 				const ey = Math.round(enemy.y * scaleY);
 				const ew = Math.round(enemy.width * scaleX);
