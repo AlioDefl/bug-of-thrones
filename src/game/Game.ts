@@ -8,6 +8,7 @@ import playerImgSrc from './img/sprite/dragon.png';
 import fireballImgSrc from './img/sprite/fireball.png';
 import enemyImgSrc from './img/sprite/heros.png';
 import goblinGiantImgSrc from './img/sprite/geant_goblin.png';
+import oiseauImgSrc from './img/sprite/oiseau.png';
 import lanceImgSrc from './img/lance.png';
 import heartImgSrc from './img/coeur.png';
 import montagneImgSrc from './img/background/montagne.png';
@@ -83,6 +84,7 @@ export function startGame(options: StartGameOptions = {}) {
 	const playerImage = new Image();
 	const enemyImage = new Image();
 	const goblinGiantImage = new Image();
+	const oiseauImage = new Image();
 	const fireballImage = new Image();
 	const lanceImage = new Image();
 	const heartImage = new Image();
@@ -94,6 +96,7 @@ export function startGame(options: StartGameOptions = {}) {
 	playerImage.src = playerImgSrc;
 	enemyImage.src = enemyImgSrc;
 	goblinGiantImage.src = goblinGiantImgSrc;
+	oiseauImage.src = oiseauImgSrc;
 	fireballImage.src = fireballImgSrc;
 	lanceImage.src = lanceImgSrc;
 	heartImage.src = heartImgSrc;
@@ -263,7 +266,11 @@ export function startGame(options: StartGameOptions = {}) {
 			}
 
 			for (const enemy of serverGameState.enemies) {
-				const enemyImg = enemy.type === 'goblin_giant' ? goblinGiantImage : enemyImage;
+				const enemyImg = enemy.type === 'goblin_giant'
+					? goblinGiantImage
+					: enemy.type === 'waver'
+						? oiseauImage
+						: enemyImage;
 				const ex = Math.round(enemy.x * scaleX);
 				const ey = Math.round(enemy.y * scaleY);
 				const ew = Math.round(enemy.width * scaleX);
