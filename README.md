@@ -18,6 +18,7 @@ ou
 ```bash
 npm run full:start
 ```
+Cette commande démarre aussi MongoDB via Podman (`podman-compose.yml` service `mongo`).
 
 Application : `http://localhost:8000`
 

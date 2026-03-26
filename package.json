@@ -10,8 +10,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "vite --host 0.0.0.0 --port 8000",
-    "full:start": "npm run server & npm run start",
-    "podman:start": "bash ./scripts/podman-up.sh",
+    "full:start": "podman machine start >/dev/null 2>&1 || true; podman compose -f podman-compose.yml up -d mongo && (MONGO_URI=${MONGO_URI:-mongodb://127.0.0.1:27017/bug_of_thrones} npm run server & npm run start)",
     "podman:stop": "podman compose -f podman-compose.yml down",
     "build": "tsc && vite build",
     "preview": "vite preview",
