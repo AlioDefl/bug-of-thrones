@@ -10,6 +10,7 @@ export interface MobState {
   speed: number;
   hp: number;
   maxHp: number;
+  hitFlash: boolean;
 }
 
 export interface MobBehaviorContext {
@@ -22,6 +23,7 @@ export interface MobBehaviorContext {
 export interface MobRuntimeState extends MobState {
   baseY: number;
   ageMs: number;
+  hitFlashTimer: number;
 }
 
 export interface MobBehavior {

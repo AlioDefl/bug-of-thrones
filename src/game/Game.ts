@@ -281,28 +281,34 @@ export function startGame(options: StartGameOptions = {}) {
 				const ew = Math.round(enemy.width * scaleX);
 				const eh = Math.round(enemy.height * scaleY);
 
-				// Miroir horizontal pour que l'ennemi regarde vers la gauche
-				context.save();
-				context.translate(ex + ew / 2, ey + eh / 2);
-				context.scale(-1, 1);
-				context.drawImage(enemyImg, -ew / 2, -eh / 2, ew, eh);
-				context.restore();
+				// Dessiner l'ennemi avec flash rouge si touché
+				if (enemy.hitFlash) {
+					// Canvas offscreen pour isoler le sprite et appliquer le rouge
+					const offscreen = document.createElement('canvas');
+					offscreen.width = ew;
+					offscreen.height = eh;
+					const offCtx = offscreen.getContext('2d')!;
 
-				// Barre de vie (affichée seulement si l'ennemi a perdu des HP)
-				if (enemy.hp < enemy.maxHp) {
-					const barWidth = ew * 0.8;
-					const barHeight = 6;
-					const barX = ex + (ew - barWidth) / 2;
-					const barY = ey - barHeight - 4;
-					const hpRatio = Math.max(0, enemy.hp / enemy.maxHp);
+					// Miroir horizontal
+					offCtx.save();
+					offCtx.translate(ew / 2, eh / 2);
+					offCtx.scale(-1, 1);
+					offCtx.drawImage(enemyImg, -ew / 2, -eh / 2, ew, eh);
+					offCtx.restore();
 
-					context.fillStyle = 'rgba(0, 0, 0, 0.5)';
-					context.fillRect(barX, barY, barWidth, barHeight);
+					// Rouge uniquement sur les pixels opaques du sprite
+					offCtx.globalCompositeOperation = 'source-atop';
+					offCtx.fillStyle = 'rgba(255, 0, 0, 0.45)';
+					offCtx.fillRect(0, 0, ew, eh);
 
-					const r = Math.round(255 * (1 - hpRatio));
-					const g = Math.round(255 * hpRatio);
-					context.fillStyle = `rgb(${r}, ${g}, 0)`;
-					context.fillRect(barX, barY, barWidth * hpRatio, barHeight);
+					context.drawImage(offscreen, ex, ey);
+				} else {
+					// Miroir horizontal normal
+					context.save();
+					context.translate(ex + ew / 2, ey + eh / 2);
+					context.scale(-1, 1);
+					context.drawImage(enemyImg, -ew / 2, -eh / 2, ew, eh);
+					context.restore();
 				}
 			}
 

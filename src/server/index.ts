@@ -724,7 +724,7 @@ setInterval(() => {
 
     io.to(room.id).emit('game:state', {
       players: playerStates,
-      enemies: enemyStates,
+      enemies: room.enemyManager.getEnemies(),
       lances: lanceStates,
       hearts: room.hearts.map((heart) => ({
         id: heart.id,

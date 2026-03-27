@@ -138,6 +138,9 @@ export class EnemyManager {
 
     for (const enemy of this.enemies) {
       enemy.ageMs += deltaMs;
+      if (enemy.hitFlashTimer > 0) {
+        enemy.hitFlashTimer--;
+      }
       const template = this.getTemplate(enemy.type);
       template.behavior.update(enemy, { bounds, deltaMs, deltaFrames, speedMultiplier: this.speedMultiplier });
       enemy.y = this.clamp(enemy.y, 0, Math.max(0, bounds.height - enemy.height));
@@ -165,6 +168,7 @@ export class EnemyManager {
       speed: enemy.speed,
       hp: enemy.hp,
       maxHp: enemy.maxHp,
+      hitFlash: enemy.hitFlashTimer > 0,
     }));
   }
 
@@ -172,6 +176,7 @@ export class EnemyManager {
     const enemy = this.enemies.find((e) => e.id === id);
     if (!enemy) return false;
     enemy.hp -= damage;
+    enemy.hitFlashTimer = 12; // ~200ms à 60fps
     return enemy.hp <= 0;
   }
 
@@ -190,6 +195,8 @@ export class EnemyManager {
       speed: this.randomBetween(template.minSpeed, template.maxSpeed),
       hp: template.hp,
       maxHp: template.hp,
+      hitFlash: false,
+      hitFlashTimer: 0,
       baseY,
       ageMs: 0,
     });
@@ -239,11 +246,14 @@ export class EnemyManager {
     const minSpeed = Math.max(0.1, safeMinSpeed);
     const maxSpeed = Math.max(minSpeed, safeMaxSpeed);
 
+    const safeHp = Number.isFinite(template.hp) && template.hp > 0 ? template.hp : 3;
+
     return {
       type: template.type,
       weight: safeWeight,
       width: Math.max(1, Math.round(safeWidth)),
       height: Math.max(1, Math.round(safeHeight)),
+      hp: safeHp,
       minSpeed,
       maxSpeed,
       behavior: template.behavior,
