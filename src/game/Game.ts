@@ -36,7 +36,7 @@ interface ServerPlayerState {
 interface ServerGameState {
 	players: Record<string, ServerPlayerState>;
 	enemies: EnemyState[];
-	lances: Array<{ x: number; y: number; width: number; height: number }>;
+	lances: Array<{ x: number; y: number; width: number; height: number; angle?: number }>;
 	hearts: Array<{ id: number; x: number; y: number; width: number; height: number }>;
 }
 
@@ -281,6 +281,9 @@ export function startGame(options: StartGameOptions = {}) {
 				const ew = Math.round(enemy.width * scaleX);
 				const eh = Math.round(enemy.height * scaleY);
 
+				// Le pégase ne doit pas être en miroir
+				const shouldMirror = enemy.type !== 'grunt';
+
 				// Dessiner l'ennemi avec flash rouge si touché
 				if (enemy.hitFlash) {
 					// Canvas offscreen pour isoler le sprite et appliquer le rouge
@@ -289,12 +292,17 @@ export function startGame(options: StartGameOptions = {}) {
 					offscreen.height = eh;
 					const offCtx = offscreen.getContext('2d')!;
 
-					// Miroir horizontal
-					offCtx.save();
-					offCtx.translate(ew / 2, eh / 2);
-					offCtx.scale(-1, 1);
-					offCtx.drawImage(enemyImg, -ew / 2, -eh / 2, ew, eh);
-					offCtx.restore();
+					if (shouldMirror) {
+						// Miroir horizontal
+						offCtx.save();
+						offCtx.translate(ew / 2, eh / 2);
+						offCtx.scale(-1, 1);
+						offCtx.drawImage(enemyImg, -ew / 2, -eh / 2, ew, eh);
+						offCtx.restore();
+					} else {
+						// Sans miroir
+						offCtx.drawImage(enemyImg, 0, 0, ew, eh);
+					}
 
 					// Rouge uniquement sur les pixels opaques du sprite
 					offCtx.globalCompositeOperation = 'source-atop';
@@ -303,21 +311,37 @@ export function startGame(options: StartGameOptions = {}) {
 
 					context.drawImage(offscreen, ex, ey);
 				} else {
-					// Miroir horizontal normal
-					context.save();
-					context.translate(ex + ew / 2, ey + eh / 2);
-					context.scale(-1, 1);
-					context.drawImage(enemyImg, -ew / 2, -eh / 2, ew, eh);
-					context.restore();
+					if (shouldMirror) {
+						// Miroir horizontal normal
+						context.save();
+						context.translate(ex + ew / 2, ey + eh / 2);
+						context.scale(-1, 1);
+						context.drawImage(enemyImg, -ew / 2, -eh / 2, ew, eh);
+						context.restore();
+					} else {
+						// Sans miroir
+						context.drawImage(enemyImg, ex, ey, ew, eh);
+					}
 				}
 			}
 
 			for (const lance of serverGameState.lances) {
-				context.drawImage(
-					lanceImage,
-					Math.round(lance.x * scaleX), Math.round(lance.y * scaleY),
-					Math.round(lance.width * scaleX), Math.round(lance.height * scaleY),
-				);
+				const lx = Math.round(lance.x * scaleX);
+				const ly = Math.round(lance.y * scaleY);
+				const lw = Math.round(lance.width * scaleX);
+				const lh = Math.round(lance.height * scaleY);
+
+				if (lance.angle !== undefined) {
+					// Lance orientée (du goblin géant) - ajouter 180° pour inverser la direction
+					context.save();
+					context.translate(lx + lw / 2, ly + lh / 2);
+					context.rotate(lance.angle + Math.PI);
+					context.drawImage(lanceImage, -lw / 2, -lh / 2, lw, lh);
+					context.restore();
+				} else {
+					// Lance normale (horizontale)
+					context.drawImage(lanceImage, lx, ly, lw, lh);
+				}
 			}
 
 			for (const heart of serverGameState.hearts) {

@@ -114,6 +114,7 @@ interface LanceData {
   height: number;
   speedX: number;
   speedY?: number;
+  angle?: number;
 }
 
 interface DifficultyState {
@@ -543,6 +544,7 @@ setInterval(() => {
             if (distance > 0) {
               const speedX = (dx / distance) * GOBLIN_GIANT_LANCE_SPEED;
               const speedY = (dy / distance) * GOBLIN_GIANT_LANCE_SPEED;
+              const angle = Math.atan2(dy, dx);
 
               room.lances.push({
                 x: lanceX,
@@ -551,6 +553,7 @@ setInterval(() => {
                 height: LANCE_HEIGHT,
                 speedX,
                 speedY,
+                angle,
               });
             }
 
@@ -583,29 +586,30 @@ setInterval(() => {
       });
     }
 
-    room.lanceCooldown -= 1;
-    if (room.lanceCooldown <= 0 && enemyStates.length > 0) {
-      const shooter = enemyStates[Math.floor(Math.random() * enemyStates.length)]!;
+    // Désactivé : seuls les géants goblins tirent maintenant
+    // room.lanceCooldown -= 1;
+    // if (room.lanceCooldown <= 0 && enemyStates.length > 0) {
+    //   const shooter = enemyStates[Math.floor(Math.random() * enemyStates.length)]!;
 
-      let lanceSpeedX = room.currentLanceSpeedX; // par défaut vers la gauche
-      const players = [...room.players.values()];
-      if (players.length > 0) {
-        const mainPlayer = players[0]!;
-        // Si le joueur est à droite de l'ennemi, tirer vers la droite
-        if (mainPlayer.x > shooter.x) {
-          lanceSpeedX = -lanceSpeedX; // inverser la direction
-        }
-      }
+    //   let lanceSpeedX = room.currentLanceSpeedX; // par défaut vers la gauche
+    //   const players = [...room.players.values()];
+    //   if (players.length > 0) {
+    //     const mainPlayer = players[0]!;
+    //     // Si le joueur est à droite de l'ennemi, tirer vers la droite
+    //     if (mainPlayer.x > shooter.x) {
+    //       lanceSpeedX = -lanceSpeedX; // inverser la direction
+    //     }
+    //   }
 
-      room.lances.push({
-        x: shooter.x,
-        y: shooter.y + shooter.height * 0.5 - LANCE_HEIGHT / 2,
-        width: LANCE_WIDTH,
-        height: LANCE_HEIGHT,
-        speedX: lanceSpeedX,
-      });
-      room.lanceCooldown = room.currentLanceRate;
-    }
+    //   room.lances.push({
+    //     x: shooter.x,
+    //     y: shooter.y + shooter.height * 0.5 - LANCE_HEIGHT / 2,
+    //     width: LANCE_WIDTH,
+    //     height: LANCE_HEIGHT,
+    //     speedX: lanceSpeedX,
+    //   });
+    //   room.lanceCooldown = room.currentLanceRate;
+    // }
 
     for (const lance of room.lances) {
       lance.x += lance.speedX;
@@ -631,6 +635,7 @@ setInterval(() => {
       y: lance.y,
       width: lance.width,
       height: lance.height,
+      angle: lance.angle,
     }));
 
     const allRemovedLanceIndices = new Set<number>();
