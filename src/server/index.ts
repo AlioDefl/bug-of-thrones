@@ -360,6 +360,11 @@ function joinRoom(io: Server, socket: Socket, roomId: string, username: string):
   const room = rooms.get(roomId);
   if (!room) return false;
 
+  if (room.players.size >= 2) {
+    socket.emit('game:joinError', { message: 'Cette partie est complète (2 joueurs maximum).' });
+    return false;
+  }
+
   leaveCurrentRoom(io, socket);
 
   socket.join(room.id);
