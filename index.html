@@ -78,6 +78,7 @@
 		<div id="gameover-menu" class="hidden">
 			<div class="gameover-window">
 				<h3>GAME OVER</h3>
+				<p id="gameover-score"></p>
 				<div class="gameover-buttons">
 					<button id="retry-button">Rejouer</button>
 					<button id="mainmenu-button">Menu Principal</button>
@@ -86,9 +87,38 @@
 		</div>
 	</section>
 
-	<section id="replay-view" class="hidden"></section>
-	<section id="leaderboard-view" class="hidden"></section>
-	<section id="credits-view" class="hidden"></section>
+	<section id="leaderboard-view" class="hidden">
+		<div class="home-container">
+			<div class="home-window leaderboard-window">
+				<h1 class="game-title">High-score</h1>
+				<div id="leaderboard-content" class="leaderboard-content">
+					<p class="rooms-empty">Chargement...</p>
+				</div>
+				<div class="leaderboard-actions">
+					<button id="leaderboard-refresh-button">Actualiser</button>
+					<button id="leaderboard-back-button">Retour</button>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section id="credits-view" class="hidden">
+		<div class="home-container">
+			<div class="home-window">
+				<h1 class="game-title">Crédits</h1>
+				<div class="credits-content">
+					<ul class="credits-list">
+						<li><strong>Macaubin</strong> - 40 %<br>Architecture serveur, collisions, bonus, tests</li>
+						<li><strong>Aliocha</strong> - 40 %<br>Gameplay, sprites, animations, effets visuels</li>
+						<li><strong>Sewan</strong> - 20 %<br>Interface, vues, leaderboard, intégration</li>
+					</ul>
+				</div>
+				<div class="leaderboard-actions">
+					<button id="credits-back-button">Retour</button>
+				</div>
+			</div>
+		</div>
+	</section>
 </main>
 
 <script type="module" src="/src/main.ts"></script>

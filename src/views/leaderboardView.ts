@@ -3,20 +3,22 @@ import { hasSession } from '../utils/session.ts';
 import { showView } from '../utils/viewManager.ts';
 import { mountHomeView } from './homeView.ts';
 import { mountLoginView } from './loginView.ts';
-
-interface LeaderboardEntry {
-	username: string;
-	score: number;
-	roomId: string;
-	finishedAt: number;
-}
+import type { LeaderboardEntry } from '../shared/types';
 
 let leaderboardSocket: ReturnType<typeof io> | null = null;
+let leaderboardViewEventController: AbortController | null = null;
 
 function disconnectLeaderboardSocket() {
 	if (!leaderboardSocket) return;
 	leaderboardSocket.disconnect();
 	leaderboardSocket = null;
+}
+
+function createMessageElement(message: string): HTMLParagraphElement {
+	const paragraph = document.createElement('p');
+	paragraph.className = 'rooms-empty';
+	paragraph.textContent = message;
+	return paragraph;
 }
 
 export function mountLeaderboardView() {
@@ -27,32 +29,20 @@ export function mountLeaderboardView() {
 		return;
 	}
 
-	const leaderboardView = document.getElementById('leaderboard-view');
+	const leaderboardView = document.querySelector<HTMLElement>('#leaderboard-view');
 	if (!leaderboardView) return;
+	leaderboardViewEventController?.abort();
+	leaderboardViewEventController = new AbortController();
+	const { signal } = leaderboardViewEventController;
 
-	leaderboardView.innerHTML = `
-		<div class="home-container">
-			<div class="home-window leaderboard-window">
-				<h1 class="game-title">High-score</h1>
-				<div id="leaderboard-content" class="leaderboard-content">
-					<p class="rooms-empty">Chargement...</p>
-				</div>
-				<div class="leaderboard-actions">
-					<button id="leaderboard-refresh-button">Actualiser</button>
-					<button id="leaderboard-back-button">Retour</button>
-				</div>
-			</div>
-		</div>
-	`;
-
-	const content = document.getElementById('leaderboard-content');
-	const refreshButton = document.getElementById('leaderboard-refresh-button');
-	const backButton = document.getElementById('leaderboard-back-button');
+	const content = leaderboardView.querySelector<HTMLElement>('#leaderboard-content');
+	const refreshButton = leaderboardView.querySelector<HTMLButtonElement>('#leaderboard-refresh-button');
+	const backButton = leaderboardView.querySelector<HTMLButtonElement>('#leaderboard-back-button');
 	let pendingRequestTimeout: number | null = null;
 
 	const renderMessage = (message: string) => {
 		if (!content) return;
-		content.innerHTML = `<p class="rooms-empty">${message}</p>`;
+		content.replaceChildren(createMessageElement(message));
 	};
 
 	const renderScores = (entries: LeaderboardEntry[]) => {
@@ -75,32 +65,40 @@ export function mountLeaderboardView() {
 			minute: '2-digit',
 		});
 
-		const rows = entries
-			.map((entry, index) => (
-				`<tr>
-					<td>${index + 1}</td>
-					<td>${entry.username}</td>
-					<td>${entry.score}</td>
-					<td>${formatDate.format(entry.finishedAt)}</td>
-				</tr>`
-			))
-			.join('');
+		const table = document.createElement('table');
+		table.className = 'leaderboard-table';
 
-		content.innerHTML = `
-			<table class="leaderboard-table">
-				<thead>
-					<tr>
-						<th>#</th>
-						<th>Pseudo</th>
-						<th>Score</th>
-						<th>Date</th>
-					</tr>
-				</thead>
-				<tbody>
-					${rows}
-				</tbody>
-			</table>
-		`;
+		const thead = document.createElement('thead');
+		const headerRow = document.createElement('tr');
+		for (const label of ['#', 'Pseudo', 'Score', 'Date']) {
+			const th = document.createElement('th');
+			th.textContent = label;
+			headerRow.append(th);
+		}
+		thead.append(headerRow);
+
+		const tbody = document.createElement('tbody');
+		for (const [index, entry] of entries.entries()) {
+			const row = document.createElement('tr');
+
+			const rankCell = document.createElement('td');
+			rankCell.textContent = String(index + 1);
+
+			const usernameCell = document.createElement('td');
+			usernameCell.textContent = entry.username;
+
+			const scoreCell = document.createElement('td');
+			scoreCell.textContent = String(entry.score);
+
+			const dateCell = document.createElement('td');
+			dateCell.textContent = formatDate.format(entry.finishedAt);
+
+			row.append(rankCell, usernameCell, scoreCell, dateCell);
+			tbody.append(row);
+		}
+
+		table.append(thead, tbody);
+		content.replaceChildren(table);
 	};
 
 	const requestScores = () => {
@@ -113,12 +111,16 @@ export function mountLeaderboardView() {
 		leaderboardSocket?.emit('leaderboard:list');
 	};
 
-	refreshButton?.addEventListener('click', requestScores);
-	backButton?.addEventListener('click', () => {
-		disconnectLeaderboardSocket();
-		showView('home-view');
-		mountHomeView();
-	});
+	refreshButton?.addEventListener('click', requestScores, { signal });
+	backButton?.addEventListener(
+		'click',
+		() => {
+			disconnectLeaderboardSocket();
+			showView('home-view');
+			mountHomeView();
+		},
+		{ signal }
+	);
 
 	disconnectLeaderboardSocket();
 	const socketServerUrl = `${window.location.protocol}//${window.location.hostname}:3001`;
