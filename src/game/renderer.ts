@@ -32,6 +32,8 @@ export function createGameRenderer({
 	layers,
 	assets,
 }: CreateGameRendererOptions) {
+	const offscreen = document.createElement('canvas');
+	const offscreenContext = offscreen.getContext('2d');
 	function updateLayers(): void {
 		for (const layer of layers) {
 			layer.update();
@@ -119,11 +121,6 @@ export function createGameRenderer({
 				const shouldMirror = enemy.type !== 'grunt';
 
 				if (enemy.hitFlash) {
-					const offscreen = document.createElement('canvas');
-					offscreen.width = ew;
-					offscreen.height = eh;
-					const offscreenContext = offscreen.getContext('2d');
-
 					if (!offscreenContext) {
 						if (shouldMirror) {
 							context.save();
@@ -135,6 +132,10 @@ export function createGameRenderer({
 							context.drawImage(enemyImage, ex, ey, ew, eh);
 						}
 					} else {
+						if (offscreen.width !== ew) offscreen.width = ew;
+						if (offscreen.height !== eh) offscreen.height = eh;
+						offscreenContext.clearRect(0, 0, ew, eh);
+
 						if (shouldMirror) {
 							offscreenContext.save();
 							offscreenContext.translate(ew / 2, eh / 2);
@@ -148,6 +149,7 @@ export function createGameRenderer({
 						offscreenContext.globalCompositeOperation = 'source-atop';
 						offscreenContext.fillStyle = 'rgba(255, 0, 0, 0.45)';
 						offscreenContext.fillRect(0, 0, ew, eh);
+						offscreenContext.globalCompositeOperation = 'source-over';
 
 						context.drawImage(offscreen, ex, ey);
 					}
