@@ -5,6 +5,6 @@ export function showView(viewId: string): void {
 		view.classList.add('hidden');
 	});
 
-	const activeView = document.getElementById(viewId);
+	const activeView = document.querySelector<HTMLElement>(`#${viewId}`);
 	activeView?.classList.remove('hidden');
 }

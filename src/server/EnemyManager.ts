@@ -1,7 +1,8 @@
 import type { ScreenBounds } from './ScreenManager';
-import type { MobBehavior, MobRuntimeState, MobState, MobTemplate } from './EnemyType';
+import type { MobBehavior, MobRuntimeState, MobTemplate } from './EnemyType';
+import type { EnemyState } from '../shared/types';
+export type { EnemyState };
 
-export type EnemyState = MobState;
 export type EnemyTemplate = MobTemplate;
 
 export interface EnemyDifficultyConfig {

@@ -1,14 +1,9 @@
 import Database from 'better-sqlite3';
 import path from 'path';
+import type { LeaderboardEntry } from '../shared/types';
+export type { LeaderboardEntry };
 
 const DB_PATH = (process.env.DB_PATH ?? '').trim() || path.join(process.cwd(), 'scores.db');
-
-export interface LeaderboardEntry {
-  username: string;
-  score: number;
-  roomId: string;
-  finishedAt: number;
-}
 
 let db: Database.Database | null = null;
 

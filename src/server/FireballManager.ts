@@ -1,17 +1,9 @@
 import type { PlayerMovementState } from './MovementManager';
 import type { ScreenBounds } from './ScreenManager';
+import type { FireballState } from '../shared/types';
+export type { FireballState } from '../shared/types';
 
 export type FireMode = 'auto' | 'click';
-
-export interface FireballState {
-  id: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  speedX: number;
-  speedY: number;
-}
 
 export class FireballManager {
   private fireballs: FireballState[] = [];

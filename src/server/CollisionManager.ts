@@ -1,5 +1,5 @@
-import type { FireballState } from './FireballManager';
-import type { EnemyState, EnemyManager } from './EnemyManager';
+import type { FireballState, EnemyState } from '../shared/types';
+import type { EnemyManager } from './EnemyManager';
 import type { PlayerMovementState } from './MovementManager';
 
 interface Hitbox {
