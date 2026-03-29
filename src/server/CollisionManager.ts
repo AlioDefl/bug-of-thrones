@@ -16,8 +16,15 @@ export interface LanceState {
   height: number;
 }
 
-// Nouveau: état d'un coeur ramassable
 export interface HeartState {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface InvincibleState {
   id: number;
   x: number;
   y: number;
@@ -30,6 +37,7 @@ export interface CollisionResult {
   removedEnemyIds: number[];
   removedLanceIndices: number[];
   removedHeartIds: number[];
+  removedInvincibleIds: number[];
   playerHit: boolean;
 }
 
@@ -40,6 +48,7 @@ export class CollisionManager {
   private readonly fireballHitboxFactor = 0.8;
   private readonly lanceHitboxFactor = 0.7;
   private readonly heartHitboxFactor = 0.75;
+  private readonly invincibleHitboxFactor = 0.75;
 
   checkCollisions(
     player: PlayerMovementState,
@@ -48,12 +57,14 @@ export class CollisionManager {
     enemies: ReadonlyArray<EnemyState>,
     lances: ReadonlyArray<LanceState>,
     hearts: ReadonlyArray<HeartState>,
+    invincibles: ReadonlyArray<InvincibleState> = [],
     enemyManager?: EnemyManager
   ): CollisionResult {
     const removedFireballIds: number[] = [];
     const removedEnemyIds: number[] = [];
     const removedLanceIndices: number[] = [];
     const removedHeartIds: number[] = [];
+    const removedInvincibleIds: number[] = [];
     let playerHit = false;
 
     const fireballIdsRemoved = new Set<number>();
@@ -128,12 +139,23 @@ export class CollisionManager {
         const heartHitbox = this.shrinkHitbox(heart, this.heartHitboxFactor);
         if (this.aabbCollision(playerHitbox, heartHitbox)) {
           removedHeartIds.push(heart.id);
-          // Ne break pas: un joueur peut ramasser plusieurs coeurs en théorie
         }
       }
     }
 
-    return { removedFireballIds, removedEnemyIds, removedLanceIndices, removedHeartIds, playerHit };
+    // Collision player <-> bonus invincibilité (ramassable même si déjà invincible)
+    {
+      const playerHitbox = this.shrinkHitbox(player, this.playerHitboxFactor);
+      for (const inv of invincibles) {
+        if (removedInvincibleIds.includes(inv.id)) continue;
+        const invHitbox = this.shrinkHitbox(inv, this.invincibleHitboxFactor);
+        if (this.aabbCollision(playerHitbox, invHitbox)) {
+          removedInvincibleIds.push(inv.id);
+        }
+      }
+    }
+
+    return { removedFireballIds, removedEnemyIds, removedLanceIndices, removedHeartIds, removedInvincibleIds, playerHit };
   }
 
   // Réduit la hitbox en la centrant sur le sprite
