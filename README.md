@@ -1,28 +1,164 @@
 # Bug of Thrones
 
+Shoot'em up multijoueur en temps réel. Deux joueurs défendent un château contre des vagues d'ennemis de plus en plus rapides. Développé en TypeScript avec une architecture client / serveur / shared strictement séparée.
+
+---
+
+## Sommaire
+
+1. [Architecture](#architecture)
+2. [Structure des fichiers](#structure-des-fichiers)
+3. [Lancer le projet](#lancer-le-projet)
+4. [État Réel Du Projet](#état-réel-du-projet)
+5. [Diagrammes séquence WebSocket](#diagrammes-séquence-websocket)
+6. [Mécanique de jeu](#mécanique-de-jeu)
+7. [Tests](#tests)
+8. [Difficultés rencontrées & améliorations possibles](#difficultés-rencontrées--améliorations-possibles)
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        NAVIGATEUR                           │
+│                                                             │
+│  src/main.ts ──► Router de vues (login / home / game / lb) │
+│                                                             │
+│  src/views/          src/game/                              │
+│  ├── loginView       ├── Game.ts        (orchestration)     │
+│  ├── homeView        ├── input.ts       (capture inputs)    │
+│  ├── leaderboardView ├── socket.ts      (events réseau)     │
+│  └── gameView        ├── renderer.ts    (Canvas 2D)         │
+│                      ├── ui.ts          (menus / overlays)  │
+│                      └── types.ts       (runtime client)    │
+│                                                             │
+│  src/shared/types.ts  (WORLD_WIDTH, LobbyRoomSummary, …)   │
+└─────────────────────┬───────────────────────────────────────┘
+                      │  WebSocket (Socket.IO port 3001)
+┌─────────────────────▼───────────────────────────────────────┐
+│                        SERVEUR Node.js                      │
+│                                                             │
+│  src/server/index.ts   ← bootstrap + assemblage services    │
+│  ├── socketHandlers.ts ← events Socket.IO                   │
+│  ├── tickService.ts    ← tick 60 FPS autoritaire            │
+│  ├── roomService.ts    ← rooms / join / leave / lobby       │
+│  ├── scoreService.ts   ← leaderboard SQLite                 │
+│  ├── gameConfig.ts     ← constantes gameplay                │
+│  ├── gameUtils.ts      ← difficulté / sanitation            │
+│  ├── MovementManager   ← physique joueur                    │
+│  ├── EnemyManager      ← ennemis / difficulté               │
+│  └── CollisionManager  ← collisions / pickups / dégâts      │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Principe fondamental
+
+Le serveur est **autoritaire** : toute la logique de jeu (physique, collisions, spawn, score) est calculée côté serveur. Le client est un **rendu pur** : il envoie les inputs et affiche l'état reçu. Cette séparation interdit la triche et simplifie la synchronisation multijoueur.
+
+### Flux de données
+
+```
+Client                          Serveur (60 FPS)
+  │                                   │
+  │── player:input ──────────────────►│ socketHandlers: sanitize + store input
+  │                                   │ MovementManager.updatePlayer()
+  │                                   │ FireballManager.updateProjectiles()
+  │                                   │ EnemyManager.updateEnemies()
+  │                                   │ CollisionManager.checkCollisions()
+  │◄─────────────────── game:state ───│ io.to(roomId).emit(...)
+  │                                   │
+```
+
+---
+
+## Structure des fichiers
+
+```
+bug-of-thrones/
+├── src/
+│   ├── main.ts                   # Point d'entrée client (routage vues)
+│   ├── shared/
+│   │   └── types.ts              # Types partagés client ↔ serveur
+│   ├── game/
+│   │   ├── Game.ts               # Orchestrateur runtime client
+│   │   ├── input.ts              # Capture clavier / souris
+│   │   ├── socket.ts             # Gestion des events Socket.IO client
+│   │   ├── renderer.ts           # Rendu Canvas à partir de l'état serveur
+│   │   ├── ui.ts                 # Menus / overlays / boutons
+│   │   ├── types.ts              # Runtime state du client
+│   │   ├── img/                  # Assets (sprites, backgrounds)
+│   │   └── Sprite/
+│   │       └── parallaxLayer.ts  # Couches de fond en parallaxe
+│   ├── server/
+│   │   ├── index.ts              # Bootstrap du serveur Socket.IO
+│   │   ├── socketHandlers.ts     # Handlers réseau
+│   │   ├── tickService.ts        # Boucle autoritaire 60 FPS
+│   │   ├── roomService.ts        # Gestion des rooms
+│   │   ├── scoreService.ts       # Sauvegarde / leaderboard
+│   │   ├── gameConfig.ts         # Constantes gameplay
+│   │   ├── gameUtils.ts          # Difficulté / utilitaires
+│   │   ├── types.ts              # Types internes serveur
+│   │   ├── MovementManager.ts    # Physique du joueur
+│   │   ├── FireballManager.ts    # Projectiles (auto / clic)
+│   │   ├── EnemyManager.ts       # Spawn et comportements ennemis
+│   │   ├── EnemyType.ts          # Interfaces MobState, MobTemplate
+│   │   ├── CollisionManager.ts   # Détection AABB
+│   │   ├── ScreenManager.ts      # Dimensions du monde
+│   │   └── db.ts                 # Persistance SQLite (leaderboard)
+│   ├── views/
+│   │   ├── loginView.ts          # Saisie du pseudo
+│   │   ├── homeView.ts           # Lobby + liste des rooms
+│   │   ├── gameView.ts           # Montage de la vue jeu
+│   │   ├── leaderboardView.ts    # Tableau des meilleurs scores
+│   │   └── creditsView.ts        # Page crédits (contributeurs)
+│   ├── utils/
+│   │   ├── session.ts            # localStorage (pseudo)
+│   │   └── viewManager.ts        # Affichage/masquage des sections HTML
+│   └── styles/main.css
+├── test/
+│   ├── CollisionTest.ts          # Collision joueur/ennemi (existant)
+│   ├── MovementTest.ts           # Déplacement clavier (existant)
+│   ├── FireballTest.ts           # Création de fireball (existant)
+│   ├── ServerLogicTest.ts        # 10 tests : invincibilité, HP, bonus, direction, bounds, lance multi, cœur multi
+│   └── DbTest.ts                 # 2 tests : SQLite save + top scores
+├── index.html
+├── package.json
+├── tsconfig.json
+├── Dockerfile
+└── podman-compose.yml
+```
+
+---
+
 ## Lancer le projet
 
-### En local (Node.js)
+### Prérequis
+
+- Node.js ≥ 20
+- npm ≥ 9
+
+### En local
 
 ```bash
 npm install
+
+# Terminal 1 – serveur de jeu (port 3001)
 npm run server
+
+# Terminal 2 – client Vite (port 8000)
+npm run start
 ```
 
-Dans un second terminal :
+Ou en une seule commande :
 
-```bash
-npm run start -- --host 0.0.0.0 --port 8000
-```
-ou
 ```bash
 npm run full:start
 ```
-Cette commande démarre aussi MongoDB via Podman (`podman-compose.yml` service `mongo`).
 
-Application : `http://localhost:8000`
+Accès : `http://localhost:8000`
 
-### Avec Podman (image unique serveur + client)
+### Avec Podman (image tout-en-un)
 
 ```bash
 podman machine start
@@ -30,108 +166,222 @@ podman build -t bug-of-thrones .
 podman run --rm -p 0.0.0.0:8000:8000 -p 0.0.0.0:3001:3001 bug-of-thrones
 ```
 
-Application : `http://localhost:8000`
-
-### Avec Podman Compose
+### Tests
 
 ```bash
-podman machine start
-podman compose -f podman-compose.yml up --build
+npm test          # exécution unique
+npm run test:watch  # mode watch
 ```
 
-Arrêt :
+---
 
-```bash
-podman compose -f podman-compose.yml down
+## État Réel Du Projet
+
+### Livré et montrable
+
+- Solo jouable de bout en bout sur le même modèle serveur que le multijoueur.
+- Rooms multijoueur à 2 joueurs avec création, join, attente avant démarrage et retour propre si le partenaire quitte.
+- Leaderboard SQLite consultable côté client.
+- Architecture client / server / shared réellement séparée.
+- Simulation serveur autoritaire : le client envoie des snapshots d'inputs, le serveur applique le mouvement dans son tick.
+
+### Partiellement livré
+
+- Multijoueur "stable" pour une démo à 2 joueurs, mais sans interpolation client ni reprise d'une partie en cours.
+- Gestion des rooms limitée volontairement à 2 joueurs.
+- Fin de partie globale gérée implicitement par suppression de room quand tous les joueurs sont morts, sans event `game:over` dédié.
+
+### Non livré / à ne pas sur-vendre en soutenance
+
+- Pas de collision joueur/joueur.
+- Pas d'authentification réelle.
+- Pas de CI/CD GitLab.
+- Pas de rejoin, mode spectateur ou matchmaking avancé.
+
+---
+
+## Diagrammes séquence WebSocket
+
+### 1. Connexion au lobby
+
+```mermaid
+sequenceDiagram
+    participant C as Client (homeView)
+    participant S as Serveur
+
+    C->>S: connect (Socket.IO)
+    S-->>C: lobby:rooms [ {id, playerCount, createdAt}, … ]
+    C->>S: lobby:list
+    S-->>C: lobby:rooms [ … ] (liste actualisée)
 ```
 
+### 2. Créer et rejoindre une partie
 
-## Getting started
+```mermaid
+sequenceDiagram
+    participant C1 as Client 1
+    participant C2 as Client 2
+    participant S  as Serveur
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+    C1->>S: game:createAndJoin { username: "alice" }
+    S-->>C1: game:joined { roomId: "room-0001" }
+    S-->>C1: lobby:rooms (liste mise à jour)
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+    C2->>S: game:joinRoom { roomId: "room-0001", username: "bob" }
+    S-->>C2: game:joined { roomId: "room-0001" }
+    S-->>C1: player_joined { id: <socketId C2> }
+    S-->>C2: lobby:rooms (liste mise à jour)
+```
 
-## Add your files
+Les rooms solo utilisent aussi `game:createAndJoin`, mais avec `{ solo: true }`. Elles sont privées : elles ne remontent pas dans le lobby public et un second joueur ne peut pas les rejoindre.
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+### 3. Boucle de jeu temps réel (60 FPS)
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Serveur (setInterval 16ms)
+
+    loop Chaque frame client (~16ms)
+        C->>S: player:input { left, right, up, down, useMouse, mouseX, mouseY }
+    end
+
+    loop Chaque tick serveur (~16ms)
+        S->>S: Lecture du dernier input stocké par joueur
+        S->>S: MovementManager.updatePlayer()
+        S->>S: FireballManager.updateProjectiles()
+        S->>S: EnemyManager.updateEnemies()
+        S->>S: CollisionManager.checkCollisions()
+        S->>S: Mise à jour scores (survie + kills)
+        S-->>C: game:state { players, enemies, lances, hearts, invincibles }
+    end
+```
+
+### 4. Tir en mode clic
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Serveur
+
+    C->>S: player:modifyShootMode { modeShootAuto: false }
+    Note over C: Le joueur clique sur le canvas
+    C->>S: player:click { x: 850, y: 400 }
+    Note over S: FireballManager.queueClickShot(850, 400)
+    S-->>C: game:state (fireball orientée vers (850, 400))
+```
+
+### 5. Game over et sauvegarde du score
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Serveur
+    participant DB as SQLite
+
+    S->>S: player.lives atteint 0
+    S->>DB: saveScore { username, score, roomId }
+    S-->>C: game:state { players: { lives: 0, … } }
+    Note over C: Détecte lives=0, affiche menu Game Over
+    C->>S: game:leaveRoom
+    S->>S: leaveCurrentRoom() → room.players.delete()
+    C->>S: disconnect
+```
+
+### 6. Consultation du leaderboard
+
+```mermaid
+sequenceDiagram
+    participant C as Client (leaderboardView)
+    participant S as Serveur
+    participant DB as SQLite
+
+    C->>S: connect (nouveau socket)
+    C->>S: leaderboard:list
+    S->>DB: SELECT … ORDER BY score DESC LIMIT 10
+    DB-->>S: [ {username, score, roomId, finishedAt}, … ]
+    S-->>C: leaderboard:top [ … ]
+    Note over C: Affichage du tableau
+    C->>S: disconnect (retour au lobby)
+```
+
+---
+
+## Mécanique de jeu
+
+### Ennemis
+
+| Type | Poids spawn | HP | Comportement |
+|------|------------|-----|--------------|
+| `grunt` (pégase) | 55 % | 4 | Déplacement linéaire |
+| `scout` (héros) | 30 % | 2 | Déplacement rapide linéaire |
+| `waver` (oiseau) | 15 % | 5 | Trajectoire sinusoïdale |
+| `goblin_giant` | 20 % | 6 | Marche au sol + tire des lances |
+
+### Progression de la difficulté
+
+La difficulté est calculée à chaque tick en fonction du temps écoulé (60 %) et du score total (40 %). Elle fait évoluer :
+
+- le délai de spawn (1 900–2 800 ms → 550–1 000 ms)
+- le multiplicateur de vitesse (×1,0 → ×2,3)
+- la cadence et la vitesse des lances des géants
+
+### Bonus
+
+| Bonus | Apparition | Effet |
+|-------|-----------|-------|
+| Cœur | ~1 toutes les 170 s | +1 vie |
+| Invincibilité | ~1 toutes les 110 s | 30 s d'invincibilité |
+
+### Scoring
+
+- **+25 points** par ennemi tué
+- **+1 point** par seconde de survie
+- Score sauvegardé en SQLite à la mort ou à la déconnexion
+
+---
+
+## Tests
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.univ-lille.fr/jsae/2025-2026/projets/groupe-h/equipe-6/bug-of-thrones.git
-git branch -M main
-git push -uf origin main
+npm test
 ```
 
-## Integrate with your tools
+30 tests automatisés couvrant :
 
-* [Set up project integrations](https://gitlab.univ-lille.fr/jsae/2025-2026/projets/groupe-h/equipe-6/bug-of-thrones/-/settings/integrations)
+| Fichier | Ce qui est testé |
+|---------|-----------------|
+| `CollisionTest.ts` | Collision AABB joueur/ennemi |
+| `MovementTest.ts` | Déplacement clavier avec inertie |
+| `FireballTest.ts` | Création de fireball en mode auto |
+| `RoomServiceTest.ts` | Rooms solo privées, suppression immédiate d'une room vide |
+| `ServerLogicTest.ts` | Invincibilité (ennemi + lance), HP multi-tirs, bonus invincibilité, direction clic, clamping bounds, lance multi-joueur, cœur multi-joueurs, score survie |
+| `GameUtilsTest.ts` | `computeDifficulty` (bornes, clamp), `sanitizeUsername` (valide, vide, non-string, trop long) |
+| `SocketIntegrationTest.ts` | Waiting screen, score sauvegardé à la déconnexion, room solo masquée du lobby, join refusé sur room solo, déconnexion partenaire |
+| `DbTest.ts` | Persistance SQLite (save + top N) |
 
-## Collaborate with your team
+Note : dans un environnement restreint qui interdit `listen()` sur un port local, les tests d'intégration Socket.IO sont automatiquement ignorés.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+---
 
-## Test and Deploy
+## Difficultés rencontrées & améliorations possibles
 
-Use the built-in continuous integration in GitLab.
+### Difficultés
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+**Synchronisation client/serveur à 60 FPS**
+Le client envoie les inputs dans un `setInterval`, mais le serveur n'applique plus le mouvement directement à la réception du paquet : il stocke le dernier input puis l'utilise dans son tick autoritaire. Cela rend la simulation plus cohérente, mais l'affichage client reste sans interpolation. En conditions réseau dégradées, on verra encore du jitter.
 
-***
+**Gestion de la déconnexion d'un partenaire**
+Quand un joueur quitte une room à 2, le client restant reçoit maintenant une interruption claire et revient proprement au lobby. Le flux est stable pour la démo, mais il n'existe pas de reprise de partie ni de remplacement à chaud du partenaire.
 
-# Editing this README
+**Architecture `shared/` tardive**
+Les types `LobbyRoomSummary`, `LeaderboardEntry` et les constantes `WORLD_WIDTH/HEIGHT` ont été dupliqués entre client et serveur pendant une grande partie du développement. La création de `src/shared/types.ts` a corrigé cela, mais illustre l'importance de définir les contrats d'interface en premier.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+### Améliorations possibles
 
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- **Interpolation côté client** : lisser le mouvement des entités entre deux frames serveur pour éliminer le jitter réseau.
+- **Event `game:over` dédié** : aujourd'hui, la room est supprimée quand tous les joueurs sont morts. Un event global explicite rendrait la fin de partie plus propre à consommer côté client.
+- **Limite de room configurable** : actuellement fixée à 2, pourrait être paramétrée pour des parties à N joueurs avec autant de positions de spawn.
+- **Rejoindre une partie en cours** : aujourd'hui un joueur qui rejoint une room existante spawne avec 3 vies, même si la partie dure depuis 5 minutes. Une logique de "spectateur" ou de respawn pénalisé serait plus cohérente.
+- **Authentification réelle** : le pseudo est simplement stocké en localStorage sans validation serveur. Un token de session signé éviterait l'usurpation d'identité dans le leaderboard.
+- **CI/CD** : aucun pipeline GitLab CI n'est configuré. Ajouter une étape `npm test` sur chaque merge request garantirait la non-régression.
