@@ -42,31 +42,6 @@ export class EnemyManager {
   private lastUpdateAt = 0;
   private speedMultiplier = 1;
 
-  setConfig(
-    enemyWidth: number,
-    enemyHeight: number,
-    minSpawnDelayMs = DEFAULT_MIN_SPAWN_DELAY_MS,
-    maxSpawnDelayMs = DEFAULT_MAX_SPAWN_DELAY_MS
-  ): void {
-    const baseTemplate = this.templates[0];
-    const safeEnemyWidth = Number.isFinite(enemyWidth) && enemyWidth > 0 ? enemyWidth : baseTemplate.width;
-    const safeEnemyHeight = Number.isFinite(enemyHeight) && enemyHeight > 0 ? enemyHeight : baseTemplate.height;
-
-    this.setTemplates([
-      {
-        type: 'default',
-        weight: 1,
-        width: safeEnemyWidth,
-        height: safeEnemyHeight,
-        hp: 3,
-        minSpeed: DEFAULT_ENEMY_SPEED_MIN,
-        maxSpeed: DEFAULT_ENEMY_SPEED_MAX,
-        behavior: DEFAULT_BEHAVIOR,
-      },
-    ]);
-    this.setSpawnDelay(minSpawnDelayMs, maxSpawnDelayMs);
-  }
-
   setSpawnDelay(
     minSpawnDelayMs = DEFAULT_MIN_SPAWN_DELAY_MS,
     maxSpawnDelayMs = DEFAULT_MAX_SPAWN_DELAY_MS

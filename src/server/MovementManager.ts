@@ -11,6 +11,42 @@ export interface MovementInput {
   useMouse?: boolean;
 }
 
+export function createNeutralMovementInput(): MovementInput {
+  return {
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+    useMouse: false,
+    mouseX: 0,
+    mouseY: 0,
+  };
+}
+
+function isMovementInputRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object';
+}
+
+function toFiniteNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+export function sanitizeMovementInput(input: unknown): MovementInput {
+  if (!isMovementInputRecord(input)) {
+    return createNeutralMovementInput();
+  }
+
+  return {
+    left: input.left === true,
+    right: input.right === true,
+    up: input.up === true,
+    down: input.down === true,
+    useMouse: input.useMouse === true,
+    mouseX: toFiniteNumber(input.mouseX),
+    mouseY: toFiniteNumber(input.mouseY),
+  };
+}
+
 export interface PlayerMovementState {
   x: number;
   y: number;
