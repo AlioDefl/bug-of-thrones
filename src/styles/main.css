@@ -51,6 +51,45 @@ main {
     z-index: -1;
 }
 
+#waiting-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.75);
+    z-index: 10;
+}
+
+.waiting-window {
+    background: rgba(15, 15, 15, 0.95);
+    border: 2px solid #8b6f3d;
+    border-radius: 14px;
+    padding: 40px 60px;
+    text-align: center;
+    backdrop-filter: blur(6px);
+}
+
+.waiting-window h3 {
+    margin: 0 0 16px 0;
+    font-size: 28px;
+    color: #d4af37;
+}
+
+.waiting-window p {
+    margin: 6px 0;
+    color: #ccc;
+    font-size: 15px;
+}
+
+.waiting-room-code {
+    font-size: 22px !important;
+    font-weight: bold;
+    color: #fff !important;
+    letter-spacing: 2px;
+    margin-top: 10px !important;
+}
+
 #pause-menu {
     position: absolute;
     inset: 0;

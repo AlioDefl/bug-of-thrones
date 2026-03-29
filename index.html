@@ -13,24 +13,44 @@
 
 
 <main>
-			<section id="login-view" class="hidden"></section>
-			<section id="home-view">
-				<div class="home-container">
-					<div class="home-window">
-						<h1 class="game-title">Bug of Thrones</h1>
-						<div class="home-buttons">
-							<button id="create-room-button">Créer une partie</button>
-							<button id="refresh-rooms-button">Actualiser</button>
-							<button id="leaderboard-button">High-score</button>
-							<button id="credits-button">Crédits</button>
-						</div>
-						<div id="rooms-list" class="rooms-list"></div>
-					</div>
+	<section id="login-view" class="hidden">
+		<div class="home-container">
+			<div class="home-window">
+				<h1 class="game-title">Connexion</h1>
+				<form id="login-form">
+					<input id="username-input" class="menu-input" type="text" placeholder="Pseudo" maxlength="32" />
+					<button type="submit">Se connecter</button>
+				</form>
+			</div>
+		</div>
+	</section>
+
+	<section id="home-view">
+		<div class="home-container">
+			<div class="home-window">
+				<h1 class="game-title">Bug of Thrones</h1>
+				<div class="home-buttons">
+					<button id="solo-button">Jouer en solo</button>
+					<button id="create-room-button">Créer une partie (multi)</button>
+					<button id="refresh-rooms-button">Actualiser</button>
+					<button id="leaderboard-button">High-score</button>
+					<button id="credits-button">Crédits</button>
 				</div>
-			</section>
+				<div id="rooms-list" class="rooms-list"></div>
+			</div>
+		</div>
+	</section>
 
 	<section id="game-view" class="hidden">
 		<canvas id="gameCanvas"></canvas>
+
+		<div id="waiting-overlay" class="hidden">
+			<div class="waiting-window">
+				<h3>En attente d'un joueur...</h3>
+				<p>Partagez le code de la partie :</p>
+				<p id="waiting-room-code" class="waiting-room-code"></p>
+			</div>
+		</div>
 
 		<div id="pause-menu" class="hidden">
 			<div class="pause-window">

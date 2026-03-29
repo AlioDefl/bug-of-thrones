@@ -3,20 +3,24 @@ import { mountGameView } from './gameView.ts';
 import { hasSession } from '../utils/session.ts';
 import { mountLoginView } from './loginView.ts';
 import { mountLeaderboardView } from './leaderboardView.ts';
+import { mountCreditsView } from './creditsView.ts';
 import { io } from 'socket.io-client';
-
-interface LobbyRoomSummary {
-	id: string;
-	playerCount: number;
-	createdAt: number;
-}
+import type { LobbyRoomSummary } from '../shared/types';
 
 let lobbySocket: ReturnType<typeof io> | null = null;
+let homeViewEventController: AbortController | null = null;
 
 function disconnectLobbySocket() {
 	if (!lobbySocket) return;
 	lobbySocket.disconnect();
 	lobbySocket = null;
+}
+
+function createRoomsMessage(message: string): HTMLParagraphElement {
+	const paragraph = document.createElement('p');
+	paragraph.className = 'rooms-empty';
+	paragraph.textContent = message;
+	return paragraph;
 }
 
 export function mountHomeView() {
@@ -26,12 +30,16 @@ export function mountHomeView() {
 		return;
 	}
 
+	homeViewEventController?.abort();
+	homeViewEventController = new AbortController();
+	const { signal } = homeViewEventController;
+
 	const socketServerUrl = `${window.location.protocol}//${window.location.hostname}:3001`;
 
-	const homeView = document.getElementById('home-view');
+	const homeView = document.querySelector<HTMLElement>('#home-view');
 	if (!homeView) return;
 
-	const launchGame = (roomId?: string) => {
+	const launchGame = (roomId?: string, solo = false) => {
 		if (!hasSession()) {
 			disconnectLobbySocket();
 			showView('login-view');
@@ -41,10 +49,10 @@ export function mountHomeView() {
 
 		disconnectLobbySocket();
 		showView('game-view');
-		mountGameView(roomId);
+		mountGameView(roomId, solo);
 	};
 
-	const roomsList = document.getElementById('rooms-list');
+	const roomsList = document.querySelector<HTMLElement>('#rooms-list');
 	if (!roomsList) return;
 
 	const formatDate = new Intl.DateTimeFormat('fr-FR', {
@@ -56,47 +64,76 @@ export function mountHomeView() {
 
 	const renderRooms = (rooms: LobbyRoomSummary[]) => {
 		if (rooms.length === 0) {
-			roomsList.innerHTML = `<p class="rooms-empty">Aucune partie ouverte. Créez-en une.</p>`;
+			roomsList.replaceChildren(createRoomsMessage('Aucune partie ouverte. Créez-en une.'));
 			return;
 		}
 
-		roomsList.innerHTML = rooms
-			.map((room) => (
-				`<div class="room-row">
-					<div class="room-meta">
-						<strong>${room.id}</strong>
-						<span>${room.playerCount} joueur(s) • ${formatDate.format(room.createdAt)}</span>
-					</div>
-					<button class="join-room-button" data-room-id="${room.id}">Rejoindre</button>
-				</div>`
-			))
-			.join('');
+		const rows = rooms.map((room) => {
+			const row = document.createElement('div');
+			row.className = 'room-row';
+
+			const meta = document.createElement('div');
+			meta.className = 'room-meta';
+
+			const roomId = document.createElement('strong');
+			roomId.textContent = room.id;
+
+			const roomDetails = document.createElement('span');
+			roomDetails.textContent = `${room.playerCount} joueur(s) • ${formatDate.format(room.createdAt)}`;
+
+			const joinButton = document.createElement('button');
+			joinButton.className = 'join-room-button';
+			joinButton.dataset.roomId = room.id;
+			joinButton.textContent = 'Rejoindre';
+
+			meta.append(roomId, roomDetails);
+			row.append(meta, joinButton);
+			return row;
+		});
+
+		roomsList.replaceChildren(...rows);
 	};
 
-	const createRoomButton = document.getElementById('create-room-button');
+	const soloButton = document.querySelector<HTMLButtonElement>('#solo-button');
+	if (soloButton instanceof HTMLButtonElement) {
+		soloButton.addEventListener('click', () => {
+			launchGame(undefined, true);
+		}, { signal });
+	}
+
+	const createRoomButton = document.querySelector<HTMLButtonElement>('#create-room-button');
 	if (createRoomButton instanceof HTMLButtonElement) {
-		createRoomButton.onclick = () => {
+		createRoomButton.addEventListener('click', () => {
 			launchGame();
-		};
+		}, { signal });
 	}
 
-	const refreshRoomsButton = document.getElementById('refresh-rooms-button');
+	const refreshRoomsButton = document.querySelector<HTMLButtonElement>('#refresh-rooms-button');
 	if (refreshRoomsButton instanceof HTMLButtonElement) {
-		refreshRoomsButton.onclick = () => {
+		refreshRoomsButton.addEventListener('click', () => {
 			lobbySocket?.emit('lobby:list');
-		};
+		}, { signal });
 	}
 
-	const leaderboardButton = document.getElementById('leaderboard-button');
+	const leaderboardButton = document.querySelector<HTMLButtonElement>('#leaderboard-button');
 	if (leaderboardButton instanceof HTMLButtonElement) {
-		leaderboardButton.onclick = () => {
+		leaderboardButton.addEventListener('click', () => {
 			disconnectLobbySocket();
 			showView('leaderboard-view');
 			mountLeaderboardView();
-		};
+		}, { signal });
 	}
 
-	roomsList.onclick = (event) => {
+	const creditsButton = document.querySelector<HTMLButtonElement>('#credits-button');
+	if (creditsButton instanceof HTMLButtonElement) {
+		creditsButton.addEventListener('click', () => {
+			disconnectLobbySocket();
+			showView('credits-view');
+			mountCreditsView();
+		}, { signal });
+	}
+
+	roomsList.addEventListener('click', event => {
 		const target = event.target as HTMLElement | null;
 		const joinButton = target?.closest<HTMLButtonElement>('.join-room-button');
 		if (!joinButton) return;
@@ -104,7 +141,7 @@ export function mountHomeView() {
 		const roomId = joinButton.dataset.roomId;
 		if (!roomId) return;
 		launchGame(roomId);
-	};
+	}, { signal });
 
 	disconnectLobbySocket();
 	lobbySocket = io(socketServerUrl);
@@ -118,12 +155,7 @@ export function mountHomeView() {
 	});
 
 	lobbySocket.on('connect_error', () => {
-		roomsList.innerHTML = `<p class="rooms-empty">Connexion serveur impossible.</p>`;
+		roomsList.replaceChildren(createRoomsMessage('Connexion serveur impossible.'));
 	});
 
-	lobbySocket.on('lobby:created', (payload: { roomId?: string }) => {
-		const roomId = typeof payload?.roomId === 'string' ? payload.roomId : '';
-		if (!roomId) return;
-		launchGame(roomId);
-	});
 }
