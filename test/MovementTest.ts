@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { MovementManager } from "../src/server/MovementManager";
+import { MovementManager, sanitizeMovementInput } from "../src/server/MovementManager";
 
 const manager = new MovementManager();
 
@@ -10,5 +10,25 @@ const next = manager.updatePlayer(
 );
 
 assert.ok(next.x > 100);
+
+const sanitizedInput = sanitizeMovementInput({
+	left: true,
+	right: "true",
+	up: false,
+	down: 1,
+	useMouse: true,
+	mouseX: Infinity,
+	mouseY: 320,
+});
+
+assert.deepStrictEqual(sanitizedInput, {
+	left: true,
+	right: false,
+	up: false,
+	down: false,
+	useMouse: true,
+	mouseX: 0,
+	mouseY: 320,
+});
 
 console.log("Test déplacement joueur OK");
