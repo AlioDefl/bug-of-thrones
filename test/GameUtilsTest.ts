@@ -11,7 +11,7 @@ import { parseDifficultyLevel } from '../src/shared/types';
 
 // ─── computeDifficulty ───────────────────────────────────────────────────────
 
-test('computeDifficulty(0, 0) → valeurs de base', () => {
+test('test valeur de depart de la difficulté', () => {
   const d = computeDifficulty(0, 0);
   assert.strictEqual(d.enemySpawnMinMs, 1900, 'spawnMin de base = 1900');
   assert.strictEqual(d.enemySpawnMaxMs, 2800, 'spawnMax de base = 2800');
@@ -20,7 +20,7 @@ test('computeDifficulty(0, 0) → valeurs de base', () => {
   assert.ok(Math.abs(d.lanceSpeedX - (-5)) < 0.001, 'lanceSpeedX de base ≈ -5');
 });
 
-test('computeDifficulty(MAX_TIME, MAX_SCORE) → valeurs maximales', () => {
+test('test valeur maximale de la difficulté', () => {
   const d = computeDifficulty(DIFFICULTY_MAX_TIME_MS, DIFFICULTY_MAX_SCORE);
   assert.strictEqual(d.enemySpawnMinMs, 550, 'spawnMin max = 550');
   assert.strictEqual(d.enemySpawnMaxMs, 1000, 'spawnMax max = 1000');
@@ -29,7 +29,7 @@ test('computeDifficulty(MAX_TIME, MAX_SCORE) → valeurs maximales', () => {
   assert.ok(Math.abs(d.lanceSpeedX - (-12)) < 0.001, 'lanceSpeedX max ≈ -12');
 });
 
-test('computeDifficulty : valeurs négatives clampées à 0', () => {
+test('test que les valeur negatif sont bien mit a 0', () => {
   const base = computeDifficulty(0, 0);
   const clamped = computeDifficulty(-1000, -5000);
   assert.strictEqual(clamped.enemySpawnMinMs, base.enemySpawnMinMs, 'spawnMin identique à base');
@@ -37,7 +37,7 @@ test('computeDifficulty : valeurs négatives clampées à 0', () => {
   assert.ok(Math.abs(clamped.enemySpeedMultiplier - base.enemySpeedMultiplier) < 0.001);
 });
 
-test('computeDifficulty : valeurs > max clampées au plafond', () => {
+test('test le plafond max de la difficulté', () => {
   const max = computeDifficulty(DIFFICULTY_MAX_TIME_MS, DIFFICULTY_MAX_SCORE);
   const over = computeDifficulty(DIFFICULTY_MAX_TIME_MS * 2, DIFFICULTY_MAX_SCORE * 2);
   assert.strictEqual(over.enemySpawnMinMs, max.enemySpawnMinMs, 'spawnMin plafonné');
@@ -45,27 +45,24 @@ test('computeDifficulty : valeurs > max clampées au plafond', () => {
   assert.ok(Math.abs(over.enemySpeedMultiplier - max.enemySpeedMultiplier) < 0.001);
 });
 
-// ─── difficultyLevelToScaling ────────────────────────────────────────────────
 
-test('difficultyLevelToScaling : easy → 0.75', () => {
+test('facteur de scaling en mode facile vaut 0.75', () => {
   assert.strictEqual(difficultyLevelToScaling('easy'), 0.75);
 });
 
-test('difficultyLevelToScaling : hard → 1.25', () => {
+test('facteur de scaling en mode hard vaut 1.25', () => {
   assert.strictEqual(difficultyLevelToScaling('hard'), 1.25);
 });
 
-// ─── parseDifficultyLevel ────────────────────────────────────────────────────
 
-test('parseDifficultyLevel : valeur invalide ou absente → normal', () => {
+test('test que tout les valeurs invalides pour la difficulté sois mit a normal', () => {
   assert.strictEqual(parseDifficultyLevel('unknown'), 'normal');
   assert.strictEqual(parseDifficultyLevel(undefined), 'normal');
   assert.strictEqual(parseDifficultyLevel(42), 'normal');
 });
 
-// ─── computeDifficulty avec scalingFactor ────────────────────────────────────
 
-test('computeDifficulty : hard progresse plus vite que normal', () => {
+test('tesst que le mode hard progresse plus vite que le mode facile', () => {
   const t = DIFFICULTY_MAX_TIME_MS * 0.3;
   const normal = computeDifficulty(t, 0, 1.0);
   const hard = computeDifficulty(t, 0, 1.25);
@@ -80,12 +77,12 @@ test('sanitizeUsername : pseudo valide retourné tel quel', () => {
   assert.strictEqual(sanitizeUsername('alice', 'socket123'), 'alice');
 });
 
-test('sanitizeUsername : chaîne vide → fallback player-<6 chars socketId>', () => {
+test('sanitizeUsername : chaîne vide est transformé en le socketId', () => {
   const result = sanitizeUsername('', 'abcdef789');
   assert.strictEqual(result, 'player-abcdef');
 });
 
-test('sanitizeUsername : valeur non-string → fallback player-<6 chars socketId>', () => {
+test('sanitizeUsername : valeurs non string transformé en socketId', () => {
   const result = sanitizeUsername(42, 'xyz123abc');
   assert.strictEqual(result, 'player-xyz123');
 });

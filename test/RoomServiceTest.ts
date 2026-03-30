@@ -10,7 +10,9 @@ interface EmittedEvent {
 }
 
 function createFakeIo() {
+  //contient tout les io.emit 
   const broadcastEvents: EmittedEvent[] = [];
+  //contient tout les evenement envoyer un une room precise (io.to(...))
   const roomEvents = new Map<string, EmittedEvent[]>();
 
   const io = {

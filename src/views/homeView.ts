@@ -40,9 +40,12 @@ export function mountHomeView() {
 	if (!homeView) return;
 
 	const difficultySelect = document.querySelector<HTMLSelectElement>('#difficulty-select');
-	const getSelectedDifficulty = () => parseDifficultyLevel(difficultySelect?.value);
 
-	const launchGame = (roomId?: string, solo = false) => {
+	function getSelectedDifficulty() {
+		return parseDifficultyLevel(difficultySelect?.value);
+	}
+
+	function launchGame(roomId?: string, solo = false) {
 		if (!hasSession()) {
 			disconnectLobbySocket();
 			showView('login-view');
@@ -53,7 +56,7 @@ export function mountHomeView() {
 		disconnectLobbySocket();
 		showView('game-view');
 		mountGameView(roomId, solo, getSelectedDifficulty());
-	};
+	}
 
 	const roomsList = document.querySelector<HTMLElement>('#rooms-list');
 	if (!roomsList) return;
