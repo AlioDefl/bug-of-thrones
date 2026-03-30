@@ -118,7 +118,7 @@ export function createGameRenderer({
 				const ey = Math.round(enemy.y * scaleY);
 				const ew = Math.round(enemy.width * scaleX);
 				const eh = Math.round(enemy.height * scaleY);
-				const shouldMirror = enemy.type !== 'grunt';
+				const shouldMirror = enemy.type !== 'grunt' && enemy.type !== 'waver';
 
 				if (enemy.hitFlash) {
 					if (!offscreenContext) {
