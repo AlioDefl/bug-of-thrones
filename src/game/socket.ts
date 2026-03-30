@@ -9,6 +9,7 @@ interface CreateGameSocketOptions {
 	requestedRoomId: string;
 	soloMode: boolean;
 	username: string;
+	difficulty: string;
 	onConnectionIssue: (message: string) => void;
 	onRoomInterrupted: (message: string) => void;
 	onWaitingChange: (isWaiting: boolean) => void;
@@ -23,6 +24,7 @@ export function createGameSocket({
 	requestedRoomId,
 	soloMode,
 	username,
+	difficulty,
 	onConnectionIssue,
 	onRoomInterrupted,
 	onWaitingChange,
@@ -38,7 +40,7 @@ export function createGameSocket({
 			if (requestedRoomId) {
 				socket.emit('game:joinRoom', { roomId: requestedRoomId, username });
 			} else {
-				socket.emit('game:createAndJoin', { username, solo: soloMode });
+				socket.emit('game:createAndJoin', { username, solo: soloMode, difficulty });
 			}
 		});
 

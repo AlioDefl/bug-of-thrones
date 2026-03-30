@@ -18,58 +18,14 @@ Shoot'em up multijoueur en temps réel. Deux joueurs défendent un château cont
 ---
 
 ## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        NAVIGATEUR                           │
-│                                                             │
-│  src/main.ts ──► Router de vues (login / home / game / lb) │
-│                                                             │
-│  src/views/          src/game/                              │
-│  ├── loginView       ├── Game.ts        (orchestration)     │
-│  ├── homeView        ├── input.ts       (capture inputs)    │
-│  ├── leaderboardView ├── socket.ts      (events réseau)     │
-│  ├── gameView        ├── renderer.ts    (Canvas 2D)         │
-│  └── creditsView     ├── ui.ts          (menus / overlays)  │
-│                      └── types.ts       (runtime client)    │
-│                                                             │
-│  src/shared/types.ts  (WORLD_WIDTH, LobbyRoomSummary, …)   │
-└─────────────────────┬───────────────────────────────────────┘
-                      │  WebSocket (Socket.IO port 3001)
-┌─────────────────────▼───────────────────────────────────────┐
-│                        SERVEUR Node.js                      │
-│                                                             │
-│  src/server/index.ts   ← bootstrap + assemblage services    │
-│  ├── socketHandlers.ts ← events Socket.IO                   │
-│  ├── tickService.ts    ← tick 60 FPS autoritaire            │
-│  ├── roomService.ts    ← rooms / join / leave / lobby       │
-│  ├── scoreService.ts   ← leaderboard SQLite                 │
-│  ├── gameConfig.ts     ← constantes gameplay                │
-│  ├── gameUtils.ts      ← difficulté / sanitation            │
-│  ├── MovementManager   ← physique joueur                    │
-│  ├── FireballManager   ← projectiles (auto / clic)          │
-│  ├── EnemyManager      ← ennemis / difficulté               │
-│  └── CollisionManager  ← collisions / pickups / dégâts      │
-└─────────────────────────────────────────────────────────────┘
-```
-
+![Architecture](docs/architecture.png)
 ### Principe fondamental
 
 Le serveur est **autoritaire** : toute la logique de jeu (physique, collisions, spawn, score) est calculée côté serveur. Le client est un **rendu pur** : il envoie les inputs et affiche l'état reçu. Cette séparation interdit la triche et simplifie la synchronisation multijoueur.
 
 ### Flux de données
 
-```
-Client                          Serveur (60 FPS)
-  │                                   │
-  │── player:input ──────────────────►│ socketHandlers: sanitize + store input
-  │                                   │ MovementManager.updatePlayer()
-  │                                   │ FireballManager.updateProjectiles()
-  │                                   │ EnemyManager.updateEnemies()
-  │                                   │ CollisionManager.checkCollisions()
-  │◄─────────────────── game:state ───│ io.to(roomId).emit(...)
-  │                                   │
-```
+![Flux de données](docs/fluxDonnee.png)
 
 ---
 
@@ -383,9 +339,7 @@ Les types `LobbyRoomSummary`, `LeaderboardEntry` et les constantes `WORLD_WIDTH/
 
 ### Améliorations possibles
 
-- **Interpolation côté client** : lisser le mouvement des entités entre deux frames serveur pour éliminer le jitter réseau.
 - **Event `game:over` dédié** : aujourd'hui, la room est supprimée quand tous les joueurs sont morts. Un event global explicite rendrait la fin de partie plus propre à consommer côté client.
 - **Limite de room configurable** : actuellement fixée à 2, pourrait être paramétrée pour des parties à N joueurs avec autant de positions de spawn.
 - **Rejoindre une partie en cours** : aujourd'hui un joueur qui rejoint une room existante spawne avec 3 vies, même si la partie dure depuis 5 minutes. Une logique de "spectateur" ou de respawn pénalisé serait plus cohérente.
 - **Authentification réelle** : le pseudo est simplement stocké en localStorage sans validation serveur. Un token de session signé éviterait l'usurpation d'identité dans le leaderboard.
-- **CI/CD** : aucun pipeline GitLab CI n'est configuré. Ajouter une étape `npm test` sur chaque merge request garantirait la non-régression.

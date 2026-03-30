@@ -5,7 +5,7 @@ import { mountLoginView } from './loginView.ts';
 import { mountLeaderboardView } from './leaderboardView.ts';
 import { mountCreditsView } from './creditsView.ts';
 import { io } from 'socket.io-client';
-import type { LobbyRoomSummary } from '../shared/types';
+import { parseDifficultyLevel, type LobbyRoomSummary } from '../shared/types';
 
 let lobbySocket: ReturnType<typeof io> | null = null;
 let homeViewEventController: AbortController | null = null;
@@ -39,6 +39,9 @@ export function mountHomeView() {
 	const homeView = document.querySelector<HTMLElement>('#home-view');
 	if (!homeView) return;
 
+	const difficultySelect = document.querySelector<HTMLSelectElement>('#difficulty-select');
+	const getSelectedDifficulty = () => parseDifficultyLevel(difficultySelect?.value);
+
 	const launchGame = (roomId?: string, solo = false) => {
 		if (!hasSession()) {
 			disconnectLobbySocket();
@@ -49,7 +52,7 @@ export function mountHomeView() {
 
 		disconnectLobbySocket();
 		showView('game-view');
-		mountGameView(roomId, solo);
+		mountGameView(roomId, solo, getSelectedDifficulty());
 	};
 
 	const roomsList = document.querySelector<HTMLElement>('#rooms-list');

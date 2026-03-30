@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 // car DB_PATH est évalué au chargement du module.
 process.env['DB_PATH'] = ':memory:';
 
-type DbModule = typeof import('../src/server/db.ts');
+type DbModule = typeof import('../src/bdd/db.ts');
 let dbModule: DbModule | null = null;
 
 function getDbModule(): DbModule {
@@ -16,7 +16,7 @@ function getDbModule(): DbModule {
 }
 
 before(() => {
-  return import('../src/server/db.ts').then((module) => {
+  return import('../src/bdd/db.ts').then((module) => {
     dbModule = module;
     module.connectDb();
   });

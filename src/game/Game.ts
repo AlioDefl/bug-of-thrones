@@ -84,9 +84,10 @@ function createParallaxLayers(images: GameImages, canvasHeight: number): Paralla
 export function startGame(options: StartGameOptions = {}): void {
 	const requestedRoomId = options.roomId ?? '';
 	const soloMode = options.solo ?? false;
+	const difficulty = options.difficulty ?? 'normal';
 	const restartOptions: StartGameOptions = requestedRoomId
 		? { roomId: requestedRoomId, solo: soloMode }
-		: { solo: soloMode };
+		: { solo: soloMode, difficulty };
 	const username = getSessionToken().trim();
 	const socketServerUrl = `${window.location.protocol}//${window.location.hostname}:3001`;
 	const domEl = getGameDom();
@@ -203,6 +204,7 @@ export function startGame(options: StartGameOptions = {}): void {
 		requestedRoomId,
 		soloMode,
 		username,
+		difficulty,
 		onConnectionIssue: handleConnectionIssue,
 		onRoomInterrupted: handleRoomInterrupted,
 		onWaitingChange: isWaiting => {

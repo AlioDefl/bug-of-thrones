@@ -1,5 +1,5 @@
 import type { Socket } from 'socket.io';
-import { getTopScores, saveScore } from './db';
+import { getTopScores, saveScore } from '../bdd/db';
 import type { PlayerData } from './types';
 
 export interface ScoreService {

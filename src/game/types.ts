@@ -1,4 +1,4 @@
-import type { FireballState, EnemyState } from '../shared/types';
+import type { FireballState, EnemyState, DifficultyLevel } from '../shared/types';
 
 export type MovementMode = 'keyboard' | 'mouse';
 
@@ -26,6 +26,7 @@ export interface ServerGameState {
 export interface StartGameOptions {
 	roomId?: string;
 	solo?: boolean;
+	difficulty?: DifficultyLevel;
 }
 
 export interface GameRuntimeState {

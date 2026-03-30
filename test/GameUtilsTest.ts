@@ -2,10 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeDifficulty,
+  difficultyLevelToScaling,
   sanitizeUsername,
   DIFFICULTY_MAX_TIME_MS,
   DIFFICULTY_MAX_SCORE,
 } from '../src/server/gameUtils';
+import { parseDifficultyLevel } from '../src/shared/types';
 
 // ─── computeDifficulty ───────────────────────────────────────────────────────
 
@@ -41,6 +43,35 @@ test('computeDifficulty : valeurs > max clampées au plafond', () => {
   assert.strictEqual(over.enemySpawnMinMs, max.enemySpawnMinMs, 'spawnMin plafonné');
   assert.strictEqual(over.enemySpawnMaxMs, max.enemySpawnMaxMs, 'spawnMax plafonné');
   assert.ok(Math.abs(over.enemySpeedMultiplier - max.enemySpeedMultiplier) < 0.001);
+});
+
+// ─── difficultyLevelToScaling ────────────────────────────────────────────────
+
+test('difficultyLevelToScaling : easy → 0.75', () => {
+  assert.strictEqual(difficultyLevelToScaling('easy'), 0.75);
+});
+
+test('difficultyLevelToScaling : hard → 1.25', () => {
+  assert.strictEqual(difficultyLevelToScaling('hard'), 1.25);
+});
+
+// ─── parseDifficultyLevel ────────────────────────────────────────────────────
+
+test('parseDifficultyLevel : valeur invalide ou absente → normal', () => {
+  assert.strictEqual(parseDifficultyLevel('unknown'), 'normal');
+  assert.strictEqual(parseDifficultyLevel(undefined), 'normal');
+  assert.strictEqual(parseDifficultyLevel(42), 'normal');
+});
+
+// ─── computeDifficulty avec scalingFactor ────────────────────────────────────
+
+test('computeDifficulty : hard progresse plus vite que normal', () => {
+  const t = DIFFICULTY_MAX_TIME_MS * 0.3;
+  const normal = computeDifficulty(t, 0, 1.0);
+  const hard = computeDifficulty(t, 0, 1.25);
+  assert.ok(hard.enemySpeedMultiplier > normal.enemySpeedMultiplier, 'hard : speedMultiplier plus élevé');
+  assert.ok(hard.enemySpawnMinMs < normal.enemySpawnMinMs, 'hard : spawnMin plus court');
+  assert.ok(hard.lanceSpeedX < normal.lanceSpeedX, 'hard : lanceSpeedX plus négatif');
 });
 
 // ─── sanitizeUsername ────────────────────────────────────────────────────────

@@ -1,6 +1,17 @@
 export const WORLD_WIDTH = 1920;
 export const WORLD_HEIGHT = 1080;
 
+export type DifficultyLevel = 'easy' | 'normal' | 'hard';
+
+const VALID_DIFFICULTY_LEVELS: ReadonlyArray<DifficultyLevel> = ['easy', 'normal', 'hard'];
+
+export function parseDifficultyLevel(value: unknown): DifficultyLevel {
+  if (VALID_DIFFICULTY_LEVELS.includes(value as DifficultyLevel)) {
+    return value as DifficultyLevel;
+  }
+  return 'normal';
+}
+
 export interface LobbyRoomSummary {
   id: string;
   playerCount: number;

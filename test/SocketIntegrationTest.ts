@@ -9,7 +9,7 @@ import type { LobbyRoomSummary } from '../src/shared/types';
 process.env['DB_PATH'] = ':memory:';
 
 type ServerModule = typeof import('../src/server/index.ts');
-type DbModule = typeof import('../src/server/db.ts');
+type DbModule = typeof import('../src/bdd/db.ts');
 
 let setupGame: ServerModule['setupGame'] | null = null;
 let getTopScores: DbModule['getTopScores'] | null = null;
@@ -40,7 +40,7 @@ before(() => {
   return import('../src/server/index.ts')
     .then((serverModule) => {
       setupGame = serverModule.setupGame;
-      return import('../src/server/db.ts');
+      return import('../src/bdd/db.ts');
     })
     .then((dbModule) => {
       getTopScores = dbModule.getTopScores;
