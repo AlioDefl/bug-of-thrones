@@ -29,8 +29,8 @@ Shoot'em up multijoueur en temps réel. Deux joueurs défendent un château cont
 │  ├── loginView       ├── Game.ts        (orchestration)     │
 │  ├── homeView        ├── input.ts       (capture inputs)    │
 │  ├── leaderboardView ├── socket.ts      (events réseau)     │
-│  └── gameView        ├── renderer.ts    (Canvas 2D)         │
-│                      ├── ui.ts          (menus / overlays)  │
+│  ├── gameView        ├── renderer.ts    (Canvas 2D)         │
+│  └── creditsView     ├── ui.ts          (menus / overlays)  │
 │                      └── types.ts       (runtime client)    │
 │                                                             │
 │  src/shared/types.ts  (WORLD_WIDTH, LobbyRoomSummary, …)   │
@@ -47,6 +47,7 @@ Shoot'em up multijoueur en temps réel. Deux joueurs défendent un château cont
 │  ├── gameConfig.ts     ← constantes gameplay                │
 │  ├── gameUtils.ts      ← difficulté / sanitation            │
 │  ├── MovementManager   ← physique joueur                    │
+│  ├── FireballManager   ← projectiles (auto / clic)          │
 │  ├── EnemyManager      ← ennemis / difficulté               │
 │  └── CollisionManager  ← collisions / pickups / dégâts      │
 └─────────────────────────────────────────────────────────────┘
@@ -121,6 +122,9 @@ bug-of-thrones/
 │   ├── MovementTest.ts           # Déplacement clavier (existant)
 │   ├── FireballTest.ts           # Création de fireball (existant)
 │   ├── ServerLogicTest.ts        # 10 tests : invincibilité, HP, bonus, direction, bounds, lance multi, cœur multi
+│   ├── GameUtilsTest.ts          # computeDifficulty, sanitizeUsername
+│   ├── RoomServiceTest.ts        # Room solo privée, suppression room vide
+│   ├── SocketIntegrationTest.ts  # Waiting screen, déconnexion partenaire, room solo lobby
 │   └── DbTest.ts                 # 2 tests : SQLite save + top scores
 ├── index.html
 ├── package.json
@@ -311,12 +315,12 @@ sequenceDiagram
 
 ### Ennemis
 
-| Type | Poids spawn | HP | Comportement |
-|------|------------|-----|--------------|
-| `grunt` (pégase) | 55 % | 4 | Déplacement linéaire |
-| `scout` (héros) | 30 % | 2 | Déplacement rapide linéaire |
-| `waver` (oiseau) | 15 % | 5 | Trajectoire sinusoïdale |
-| `goblin_giant` | 20 % | 6 | Marche au sol + tire des lances |
+| Type | Poids relatif | HP | Comportement |
+|------|--------------|-----|--------------|
+| `grunt` (pégase) | 55 | 4 | Déplacement linéaire |
+| `scout` (héros) | 30 | 2 | Déplacement rapide linéaire |
+| `waver` (oiseau) | 15 | 5 | Trajectoire sinusoïdale |
+| `goblin_giant` | 20 | 6 | Marche au sol + tire des lances |
 
 ### Progression de la difficulté
 
