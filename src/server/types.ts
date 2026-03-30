@@ -1,3 +1,4 @@
+import type { DifficultyLevel } from '../shared/types';
 import type { FireballManager } from './FireballManager';
 import type { EnemyManager } from './EnemyManager';
 import type { CollisionManager } from './CollisionManager';
@@ -54,6 +55,8 @@ export interface PlayerData {
 export interface GameRoom {
   id: string;
   solo: boolean;
+  difficultyLevel: DifficultyLevel;
+  difficultyScaling: number;
   createdAt: number;
   startedAt: number;
   lastTickAt: number;
@@ -77,4 +80,5 @@ export interface JoinRoomPayload {
 export interface CreateAndJoinPayload {
   username?: string;
   solo?: boolean;
+  difficulty?: DifficultyLevel;
 }

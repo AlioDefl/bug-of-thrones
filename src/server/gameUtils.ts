@@ -1,3 +1,5 @@
+import type { DifficultyLevel } from '../shared/types';
+
 export interface DifficultyState {
   enemySpawnMinMs: number;
   enemySpawnMaxMs: number;
@@ -28,10 +30,16 @@ function lerp(start: number, end: number, t: number): number {
   return start + (end - start) * t;
 }
 
-export function computeDifficulty(elapsedMs: number, totalScore: number): DifficultyState {
+export function difficultyLevelToScaling(level: DifficultyLevel): number {
+  if (level === 'easy') return 0.75;
+  if (level === 'hard') return 1.25;
+  return 1.0;
+}
+
+export function computeDifficulty(elapsedMs: number, totalScore: number, scalingFactor = 1.0): DifficultyState {
   const timeProgress = clamp(elapsedMs / DIFFICULTY_MAX_TIME_MS, 0, 1);
   const scoreProgress = clamp(totalScore / DIFFICULTY_MAX_SCORE, 0, 1);
-  const progress = clamp(timeProgress * 0.6 + scoreProgress * 0.4, 0, 1);
+  const progress = clamp((timeProgress * 0.6 + scoreProgress * 0.4) * scalingFactor, 0, 1);
 
   return {
     enemySpawnMinMs: Math.round(lerp(ENEMY_BASE_SPAWN_MIN_MS, ENEMY_MIN_SPAWN_MIN_MS, progress)),

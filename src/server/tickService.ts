@@ -359,7 +359,7 @@ export function startGameTick({
       const deltaMs = Math.max(0, now - room.lastTickAt);
       room.lastTickAt = now;
 
-      const difficulty = computeDifficulty(elapsedMs, totalScore);
+      const difficulty = computeDifficulty(elapsedMs, totalScore, room.difficultyScaling);
       room.enemyManager.setDynamicDifficulty(
         {
           minSpawnDelayMs: difficulty.enemySpawnMinMs,

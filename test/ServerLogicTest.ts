@@ -171,7 +171,7 @@ test('Lance multi : une lance consommée par P1 ne touche pas P2 dans le même t
 
   for (const idx of r1.removedLanceIndices) allRemovedLanceIndices.add(idx);
 
-  // Tick P2 : lances filtrées selon allRemovedLanceIndices (comportement du serveur corrigé)
+  // P2 ne reçoit pas les lances déjà consommées par P1
   const activeLanceMap: number[] = [];
   const activeLances = lanceSnapshot.flatMap((l, i) => {
     if (allRemovedLanceIndices.has(i)) return [];
@@ -214,7 +214,7 @@ function applySurvivalScore(score: number, remainder: number, deltaMs: number) {
   return { score, remainder };
 }
 
-test('Score survie : +1 pt/s, modulo du reste conservé entre les ticks', () => {
+test('Score survie : +1 pt/s', () => {
   // Cas 1 : 2 500 ms d'un coup → 2 pts, 500 ms de reste
   const c1 = applySurvivalScore(0, 0, 2500);
   assert.strictEqual(c1.score, 2, '2 500 ms → 2 pts');

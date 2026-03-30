@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { WORLD_WIDTH, WORLD_HEIGHT } from '../shared/types';
-import { connectDb } from './db';
+import { connectDb } from '../bdd/db';
 import { createRoomService } from './roomService';
 import { createScoreService } from './scoreService';
 import { ScreenManager } from './ScreenManager';

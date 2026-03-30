@@ -1,5 +1,6 @@
 import { type Server } from 'socket.io';
 import { sanitizeUsername } from './gameUtils';
+import { parseDifficultyLevel } from '../shared/types';
 import { sanitizeMovementInput } from './MovementManager';
 import type { RoomService } from './roomService';
 import type { ScoreService } from './scoreService';
@@ -31,7 +32,8 @@ export function registerSocketHandlers({
     socket.on('game:createAndJoin', (payload?: CreateAndJoinPayload) => {
       const username = sanitizeUsername(payload?.username, socket.id);
       const solo = payload?.solo === true;
-      const room = roomService.createAndRegisterRoom(Date.now(), solo);
+      const difficultyLevel = parseDifficultyLevel(payload?.difficulty);
+      const room = roomService.createAndRegisterRoom(Date.now(), solo, difficultyLevel);
       const result = roomService.joinRoom(socket, room.id, username);
       if (!result.ok) {
         socket.emit('game:joinError', { message: result.message });

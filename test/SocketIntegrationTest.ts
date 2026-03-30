@@ -9,7 +9,7 @@ import type { LobbyRoomSummary } from '../src/shared/types';
 process.env['DB_PATH'] = ':memory:';
 
 type ServerModule = typeof import('../src/server/index.ts');
-type DbModule = typeof import('../src/server/db.ts');
+type DbModule = typeof import('../src/bdd/db.ts');
 
 let setupGame: ServerModule['setupGame'] | null = null;
 let getTopScores: DbModule['getTopScores'] | null = null;
@@ -20,7 +20,6 @@ let port = 0;
 const HOST = '127.0.0.1';
 const clients: Array<ReturnType<typeof ioc>> = [];
 let listenFailure: Error | null = null;
-let serverListening = false;
 
 function getSetupGame(): ServerModule['setupGame'] {
   if (setupGame === null) {
@@ -40,7 +39,7 @@ before(() => {
   return import('../src/server/index.ts')
     .then((serverModule) => {
       setupGame = serverModule.setupGame;
-      return import('../src/server/db.ts');
+      return import('../src/bdd/db.ts');
     })
     .then((dbModule) => {
       getTopScores = dbModule.getTopScores;
@@ -58,7 +57,6 @@ before(() => {
 
         httpServer!.once('error', handleListenError);
         httpServer!.listen(0, HOST, () => {
-          serverListening = true;
           httpServer!.removeListener('error', handleListenError);
           port = (httpServer!.address() as AddressInfo).port;
           resolve();
@@ -105,30 +103,15 @@ after(() => {
     client.disconnect();
   }
 
-  const closeIo = testIo
-    ? new Promise<void>((resolve) => {
-        testIo!.close(() => resolve());
-      })
-    : Promise.resolve();
+  if (!testIo) return;
 
-  return closeIo.then(() => {
-    if (!httpServer || !serverListening) return;
-
-    return new Promise<void>((resolve, reject) => {
-      httpServer!.close((error) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-
-        resolve();
-      });
-    });
+  return new Promise<void>((resolve) => {
+    testIo!.close(() => resolve());
   });
 });
 
 // ─── TEST 1 ──────────────────────────────────────────────────────────────────
-test('Waiting : 1 joueur → game:state avec waiting=true', (context) => {
+test('Un seul joueur doit attendre un partenaire', (context) => {
   if (skipIfSocketServerUnavailable(context)) return;
 
   const client = createClient();
@@ -141,7 +124,7 @@ test('Waiting : 1 joueur → game:state avec waiting=true', (context) => {
       return waitForEvent<{ waiting?: boolean }>(client, 'game:state');
     })
     .then((state) => {
-      assert.strictEqual(state.waiting, true, 'waiting doit être true avec 1 seul joueur');
+      assert.strictEqual(state.waiting, true, `En attente d'un second joueur`);
     })
     .finally(() => {
       client.disconnect();
@@ -248,7 +231,7 @@ test('Join : un second joueur ne peut pas rejoindre une room solo', (context) =>
     });
 });
 
-test('Disconnect : le joueur restant reçoit player_left puis waiting=true', (context) => {
+test(`Quand un joueur part, l'autre repasse en attente`, (context) => {
   if (skipIfSocketServerUnavailable(context)) return;
 
   const p1 = createClient();

@@ -11,13 +11,14 @@ import {
   PLAYER_WIDTH,
   SPAWN_POSITIONS,
 } from './gameConfig';
-import { BASE_LANCE_SPEED_X, computeDifficulty } from './gameUtils';
+import { BASE_LANCE_SPEED_X, computeDifficulty, difficultyLevelToScaling } from './gameUtils';
+import type { DifficultyLevel } from '../shared/types';
 import { createNeutralMovementInput, MovementManager } from './MovementManager';
 import type { ScoreService } from './scoreService';
 import type { GameRoom, PlayerData } from './types';
 
 export interface RoomService {
-  createAndRegisterRoom(now?: number, solo?: boolean): GameRoom;
+  createAndRegisterRoom(now?: number, solo?: boolean, difficultyLevel?: DifficultyLevel): GameRoom;
   getRoomOfSocket(socketId: string): GameRoom | null;
   publishLobbyRooms(target?: Socket): void;
   joinRoom(socket: Socket, roomId: string, username: string): JoinRoomResult;
@@ -56,11 +57,12 @@ export function createRoomService(io: Server, scoreService: ScoreService): RoomS
       .sort((a, b) => b.createdAt - a.createdAt);
   }
 
-  function createRoom(now = Date.now(), solo = false): GameRoom {
+  function createRoom(now = Date.now(), solo = false, difficultyLevel: DifficultyLevel = 'normal'): GameRoom {
+    const difficultyScaling = difficultyLevelToScaling(difficultyLevel);
     const enemyManager = new EnemyManager();
     enemyManager.setTemplates(ENEMY_TEMPLATES);
 
-    const initialDifficulty = computeDifficulty(0, 0);
+    const initialDifficulty = computeDifficulty(0, 0, difficultyScaling);
     enemyManager.setDynamicDifficulty(
       {
         minSpawnDelayMs: initialDifficulty.enemySpawnMinMs,
@@ -73,6 +75,8 @@ export function createRoomService(io: Server, scoreService: ScoreService): RoomS
     return {
       id: createRoomId(),
       solo,
+      difficultyLevel,
+      difficultyScaling,
       createdAt: now,
       startedAt: now,
       lastTickAt: now,
@@ -195,8 +199,8 @@ export function createRoomService(io: Server, scoreService: ScoreService): RoomS
     return { ok: true };
   }
 
-  function createAndRegisterRoom(now = Date.now(), solo = false): GameRoom {
-    const room = createRoom(now, solo);
+  function createAndRegisterRoom(now = Date.now(), solo = false, difficultyLevel: DifficultyLevel = 'normal'): GameRoom {
+    const room = createRoom(now, solo, difficultyLevel);
     rooms.set(room.id, room);
     return room;
   }
