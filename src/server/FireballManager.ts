@@ -47,8 +47,8 @@ export class FireballManager {
         this.fireCooldown = this.fireRate;
       }
     } else if (this.fireCooldown <= 0 && this.pendingClickShots.length > 0) {
-      const target = this.pendingClickShots.shift()!;
-      this.spawnTowardTarget(player, target.x, target.y);
+      this.pendingClickShots.shift();
+      this.spawnFromPlayer(player);
       this.fireCooldown = this.fireRate;
     }
 
