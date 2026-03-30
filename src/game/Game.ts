@@ -280,7 +280,6 @@ export function startGame(options: StartGameOptions = {}): void {
 				input.unmount();
 				setPauseMenuVisible(dom, false);
 				setGameOverVisible(dom, { visible: true, score: myState.score });
-				socket.disconnect();
 			}
 		}
 	}
