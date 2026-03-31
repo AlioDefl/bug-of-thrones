@@ -5,6 +5,7 @@ import {
   EMPTY_ROOM_TTL_MS,
   GOBLIN_GIANT_LANCE_SPEED,
   GOBLIN_GIANT_SHOOT_COOLDOWN,
+  MOB_SHOOT_COOLDOWN,
   HEART_SIZE,
   HEART_SPAWN_CHANCE_PER_TICK,
   HEART_TTL_TICKS,
@@ -91,11 +92,40 @@ function updateGoblinGiantLances(room: GameRoom, enemyStates: ReturnType<GameRoo
   }
 }
 
+export function updateMobLances(room: GameRoom, enemyStates: ReturnType<GameRoom['enemyManager']['getEnemies']>): void {
+  for (const enemy of enemyStates) {
+    if (enemy.type === 'goblin_giant') continue;
+
+    const cooldown = room.mobShootCooldowns.get(enemy.id) ?? 0;
+    if (cooldown > 0) {
+      room.mobShootCooldowns.set(enemy.id, cooldown - 1);
+      continue;
+    }
+
+    room.lances.push({
+      x: enemy.x,
+      y: enemy.y + enemy.height * 0.5 - LANCE_HEIGHT / 2,
+      width: LANCE_WIDTH,
+      height: LANCE_HEIGHT,
+      speedX: room.currentLanceSpeedX,
+      speedY: 0,
+      angle: Math.PI,
+    });
+
+    room.mobShootCooldowns.set(enemy.id, MOB_SHOOT_COOLDOWN);
+  }
+}
+
 function cleanupEnemyCooldowns(room: GameRoom, enemyStates: ReturnType<GameRoom['enemyManager']['getEnemies']>): void {
   const activeEnemyIds = new Set(enemyStates.map(enemy => enemy.id));
   for (const [enemyId] of room.goblinGiantCooldowns) {
     if (!activeEnemyIds.has(enemyId)) {
       room.goblinGiantCooldowns.delete(enemyId);
+    }
+  }
+  for (const [enemyId] of room.mobShootCooldowns) {
+    if (!activeEnemyIds.has(enemyId)) {
+      room.mobShootCooldowns.delete(enemyId);
     }
   }
 }
@@ -373,6 +403,7 @@ export function startGameTick({
 
       const enemyStates = room.enemyManager.updateEnemies(bounds, now);
       updateGoblinGiantLances(room, enemyStates);
+      updateMobLances(room, enemyStates);
       cleanupEnemyCooldowns(room, enemyStates);
 
       maybeSpawnHeart(room, bounds);

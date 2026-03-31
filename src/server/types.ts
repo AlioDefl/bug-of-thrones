@@ -68,6 +68,7 @@ export interface GameRoom {
   invincibles: InvincibleData[];
   nextInvincibleId: number;
   goblinGiantCooldowns: Map<number, number>;
+  mobShootCooldowns: Map<number, number>;
   enemyManager: EnemyManager;
   collisionManager: CollisionManager;
 }

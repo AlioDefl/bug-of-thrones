@@ -12,6 +12,7 @@ export const KILL_POINTS = 25;
 export const SURVIVAL_SCORE_INTERVAL_MS = 1000;
 export const EMPTY_ROOM_TTL_MS = 10 * 60_000;
 export const GOBLIN_GIANT_SHOOT_COOLDOWN = 180;
+export const MOB_SHOOT_COOLDOWN = 90;
 export const GOBLIN_GIANT_LANCE_SPEED = 8;
 export const MAX_LIVES = 9;
 export const HEART_SPAWN_CHANCE_PER_TICK = 0.0001;

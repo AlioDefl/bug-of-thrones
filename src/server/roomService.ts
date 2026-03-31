@@ -88,6 +88,7 @@ export function createRoomService(io: Server, scoreService: ScoreService): RoomS
       invincibles: [],
       nextInvincibleId: 1,
       goblinGiantCooldowns: new Map(),
+      mobShootCooldowns: new Map(),
       enemyManager,
       collisionManager: new CollisionManager(),
     };
