@@ -2,6 +2,12 @@
 
 Shoot'em up multijoueur en temps réel. Deux joueurs défendent un château contre des vagues d'ennemis de plus en plus rapides. Développé en TypeScript avec une architecture client / serveur / shared strictement séparée.
 
+> **Projet d'équipe — SAÉ BUT2 Informatique, IUT de Lille (2025)**
+> Réalisé par **Aubin Cambier**, **Aliocha Deflou** et **Sewan Hamida** (groupe H, équipe 6).
+> Détail des contributions et crédits des assets visuels : [`CREDITS.md`](./CREDITS.md).
+>
+> Ce miroir GitHub est hébergé sur le compte d'Aliocha Deflou pour la mise en avant portfolio. Le dépôt source vit sur le GitLab de l'Université de Lille.
+
 ---
 
 ## Sommaire
